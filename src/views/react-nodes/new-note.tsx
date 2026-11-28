@@ -83,8 +83,8 @@ export class NewDailyNote extends Modal {
             let hasDefault;
 
             if (defaultTemplate) {
-                // printToConsole(logLevel.log, defaultTemplate);
-                const template = app.vault.getFileByPath(normalizePath(defaultTemplate + '.md'));
+                const templatePath = /\.md$/i.test(defaultTemplate) ? defaultTemplate : `${defaultTemplate}.md`;
+                const template = app.vault.getFileByPath(normalizePath(templatePath));
                 if (template instanceof TFile) {
                     // printToConsole(logLevel.log, template.name);
                     setTemplate(template);
