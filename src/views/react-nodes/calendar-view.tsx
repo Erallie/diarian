@@ -2,6 +2,8 @@ import {
     StrictMode,
     useState,
     useEffect,
+    useCallback,
+    useMemo,
     useRef
 } from "react";
 import { App, IconName, ItemView, WorkspaceLeaf, TFile, View, moment } from "obsidian";
@@ -25,6 +27,8 @@ interface ContainerProps {
 }
 
 interface ImageProps {
+    tileDay: string;
+    onImagePresenceChange: (tileDay: string, present: boolean) => void;
     filteredDates: moment.Moment[];
     folder: string;
     format: string;
@@ -134,7 +138,27 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
     const dailyNotes = plugin.dailyNotes;
     const bannerKey = thisComp.bannerKey;
     const { folder, format } = getModifiedFolderAndFormat(plugin.settings);
-    const filledDates = getMoments(dailyNotes, folder, format);
+    const filledDates = useMemo(() => getMoments(dailyNotes, folder, format), [dailyNotes, folder, format]);
+    const datesByDay = useMemo(() => {
+        const groups = new Map<string, moment.Moment[]>();
+        for (const date of filledDates) {
+            const key = date.format('YYYY-MM-DD');
+            const dates = groups.get(key);
+            if (dates) dates.push(date);
+            else groups.set(key, [date]);
+        }
+        return groups;
+    }, [filledDates]);
+    const [tilesWithImages, setTilesWithImages] = useState(() => new Set<string>());
+    const onImagePresenceChange = useCallback((tileDay: string, present: boolean) => {
+        setTilesWithImages(current => {
+            if (current.has(tileDay) === present) return current;
+            const next = new Set(current);
+            if (present) next.add(tileDay);
+            else next.delete(tileDay);
+            return next;
+        });
+    }, []);
 
 
     let maxDate: Date | undefined = new Date();
@@ -173,8 +197,9 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
         // Add class to tiles in month view only
         if (view === 'month') {
             // Check if a date React-Calendar wants to check is on the list of dates to add class to
-            if (filledDates.find(dDate => isSameDay(moment(date), dDate))) {
-                return 'filled-date';
+            const tileDay = moment(date).format('YYYY-MM-DD');
+            if (datesByDay.has(tileDay)) {
+                return tilesWithImages.has(tileDay) ? 'filled-date diarian-tile-with-image' : 'filled-date';
             }
             else if (isSameDay(moment(date), today)) { //DON'T KNOW IF I NEED THIS
                 return 'react-calendar__tile--now';
@@ -195,10 +220,9 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
 
     function tileContent({ date, view }: CalendarTile) {
         if (view === 'month') {
-            let filteredDates: moment.Moment[] = [];
-            if ((filteredDates = filledDates.filter(
-                dDate => isSameDay(moment(date), dDate)))
-                .length !== 0) {
+            const tileDay = moment(date).format('YYYY-MM-DD');
+            const filteredDates = datesByDay.get(tileDay);
+            if (filteredDates) {
                 const dots = filteredDates.map((_, index) =>
                     <span key={index} className='calendar-dot'>
                         •
@@ -212,6 +236,8 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
                             {dots}
                         </div>
                         <Image
+                            tileDay={tileDay}
+                            onImagePresenceChange={onImagePresenceChange}
                             filteredDates={filteredDates}
                             folder={folder}
                             format={format}
@@ -509,6 +535,8 @@ const getResizedCalendarImage = (source: string): Promise<string> => {
 };
 
 const Image = ({
+    tileDay,
+    onImagePresenceChange,
     filteredDates,
     folder,
     format,
@@ -519,6 +547,13 @@ const Image = ({
 }: ImageProps) => {
     const [imagePaths, setImagePaths] =
         useState<string[]>([]);
+    const hasImages = imagePaths.length > 0;
+
+    useEffect(() => {
+        if (!hasImages) return;
+        onImagePresenceChange(tileDay, true);
+        return () => onImagePresenceChange(tileDay, false);
+    }, [hasImages, tileDay, onImagePresenceChange]);
 
     const imageElementRef =
         useRef<HTMLImageElement>(null);

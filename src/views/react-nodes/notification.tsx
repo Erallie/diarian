@@ -11,6 +11,7 @@ export class Notification extends Modal {
 
     constructor(app: App, plugin: Diarian) {
         super(app);
+        this.modalEl.addClass('diarian-notification-modal');
         this.plugin = plugin;
     }
 

@@ -17,6 +17,7 @@ export class NewDailyNote extends Modal {
 
     constructor(app: App, plugin: Diarian, date?: moment.Moment) {
         super(app);
+        this.modalEl.addClass('diarian-new-note-modal');
         this.plugin = plugin;
 
         if (date) this.dateString = moment(date).format(DATE_FORMAT);

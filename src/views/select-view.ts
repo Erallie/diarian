@@ -10,6 +10,7 @@ export class SelectView extends Modal {
 
     constructor(app: App, plugin: Diarian) {
         super(app);
+        this.modalEl.addClass('diarian-select-view-modal');
         this.plugin = plugin;
     }
 

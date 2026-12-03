@@ -680,14 +680,12 @@ export default class Diarian extends Plugin {
                 const noticeSpan = notice.createSpan();
                 noticeSpan.textContent = 'You have daily notes from on this day!';
                 noticeSpan.createEl('br');
-                let noticeClick: HTMLSpanElement;
-                if (Platform.isDesktop) {
-                    noticeClick = noticeSpan.createSpan({ text: 'Click here to view them!', cls: 'link' });
-                }
-                else {
-                    noticeClick = noticeSpan.createSpan({ text: 'Tap here to view them!', cls: 'link' });
-                }
-                noticeClick.onClickEvent(() => {
+                const noticeClick = noticeSpan.createEl('a', {
+                    text: Platform.isDesktop ? 'Click here to view them!' : 'Tap here to view them!',
+                    attr: { href: '#' }
+                });
+                noticeClick.onClickEvent(event => {
+                    event.preventDefault();
                     void this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
                 });
                 new Notice(notice, 0);

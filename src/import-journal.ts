@@ -1050,15 +1050,15 @@ function formatContent(array: DiariumEntry, moment: moment.Moment, mapViewProper
     }
     if (array.tags && array.tags.length != 0) {
         frontmatter += `\ntags:`;
-        for (let i in array.tags) {
-            frontmatter += `\n  - ${array.tags[i]}`;
-        }
+        array.tags.forEach(tag => {
+            frontmatter += `\n  - ${tag}`;
+        });
     }
     if (array.people && array.people.length != 0) {
         frontmatter += `\npeople:`;
-        for (let i in array.people) {
-            frontmatter += `\n  - ${array.people[i]}`;
-        }
+        array.people.forEach(person => {
+            frontmatter += `\n  - ${person}`;
+        });
     }
     if (array.weather) {
         frontmatter += `\nweather: ${array.weather}`

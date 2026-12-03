@@ -6,20 +6,6 @@
     color: var(--text-accent)
 }
 
-.link {
-    color: var(--link-color);
-    text-decoration: var(--link-decoration);
-    text-decoration-thickness: var(--link-decoration-thickness);
-    font-weight: var(--link-weight);
-}
-
-.link:hover {
-    color: var(--link-color-hover);
-    text-decoration: var(--link-decoration-hover);
-    text-decoration-thickness: var(--link-decoration-thickness);
-    font-weight: var(--link-weight);
-    cursor: pointer;
-}
 
 .text-muted {
     color: var(--text-muted);
@@ -39,7 +25,7 @@
     font-style: var(--h3-style);
 } */
 
-div.modal:has(>.notification-buttons) {
+div.modal.diarian-notification-modal {
     padding: var(--size-4-5) var(--size-4-3);
     width: var(--modal-community-sidebar-width);
     max-width: var(--modal-max-width-narrow);
@@ -207,7 +193,7 @@ span[id^='rating-']>svg {
 .bottom-modal-text {
     margin-bottom: var(--size-4-4);
 } */
-div.modal:has(.select-view-button) {
+div.modal.diarian-select-view-modal {
     /* width: 50%; */
     width: var(--modal-community-sidebar-width);
     max-width: var(--modal-max-width-narrow);
@@ -228,18 +214,10 @@ div.modal:has(.select-view-button) {
     margin-bottom: var(--size-4-2);
 }
 
-div.modal:has(.new-note-div) {
-    /* width: 50%; */
+div.modal.diarian-new-note-modal {
     width: var(--modal-community-sidebar-width);
     max-width: var(--modal-max-width-narrow);
-    /* max-width: var(--modal-max-width); */
-}
-
-/* div.modal:has(.new-note-div).is-mobile */
-div.modal:has(.new-note-div) {
-    /* width: 50%; */
     padding: var(--size-4-5) var(--size-4-3);
-    /* max-width: var(--modal-max-width); */
 }
 
 .new-note-label,
@@ -701,11 +679,11 @@ button.react-calendar__tile--active:enabled:focus {
     filter: brightness(80%) contrast(95%);
 }
 
-button.filled-date:has(img) {
+button.filled-date.diarian-tile-with-image {
     position: relative;
 }
 
-button.filled-date:has(img) :not(img) {
+button.filled-date.diarian-tile-with-image :not(img) {
     z-index: 1;
     --white: white;
     --black: black;
@@ -714,37 +692,32 @@ button.filled-date:has(img) :not(img) {
         0px 0px var(--size-2-2) var(--black);
 }
 
-button.filled-date:enabled:hover:has(img) :not(img),
-button.filled-date:enabled:focus:has(img) :not(img),
-button.react-calendar__tile--active:has(img) :not(img) {
+button.filled-date:enabled:hover.diarian-tile-with-image :not(img),
+button.filled-date:enabled:focus.diarian-tile-with-image :not(img),
+button.react-calendar__tile--active.diarian-tile-with-image :not(img) {
     text-shadow: 0px 0px var(--size-2-2) var(--black), 0px 0px var(--size-2-2) var(--black),
         0px 0px var(--size-4-2) var(--black),
         0px 0px var(--size-4-2) var(--black);
 }
 
-button.filled-date:enabled:hover:has(img) .calendar-attachment,
-button.filled-date:enabled:focus:has(img) .calendar-attachment,
-button.react-calendar__tile--active:has(img) .calendar-attachment,
-button.react-calendar__tile--active:enabled:hover:has(img) .calendar-attachment,
-button.react-calendar__tile--active:enabled:focus:has(img) .calendar-attachment {
+button.filled-date:enabled:hover.diarian-tile-with-image .calendar-attachment,
+button.filled-date:enabled:focus.diarian-tile-with-image .calendar-attachment,
+button.react-calendar__tile--active.diarian-tile-with-image .calendar-attachment,
+button.react-calendar__tile--active:enabled:hover.diarian-tile-with-image .calendar-attachment,
+button.react-calendar__tile--active:enabled:focus.diarian-tile-with-image .calendar-attachment {
     filter: brightness(100%) contrast(100%);
 }
 
-button.filled-date:enabled:hover:has(img),
-button.filled-date:enabled:focus:has(img) {
+button.filled-date:enabled:hover.diarian-tile-with-image,
+button.filled-date:enabled:focus.diarian-tile-with-image {
     border-color: var(--interactive-accent-hover);
 }
 
-button.react-calendar__tile--active:has(img),
-button.react-calendar__tile--active:enabled:hover:has(img),
-button.react-calendar__tile--active:enabled:focus:has(img) {
+button.react-calendar__tile--active.diarian-tile-with-image,
+button.react-calendar__tile--active:enabled:hover.diarian-tile-with-image,
+button.react-calendar__tile--active:enabled:focus.diarian-tile-with-image {
     border-color: hsl(calc(var(--accent-h) + 120), var(--accent-s), max(var(--accent-l) - 5%, 10%));
 }
-
-/* button.filled-date:enabled:hover:has(img),
-button.filled-date:enabled:focus:has(img) {
-    opacity: 0.35;
-} */
 
 /* #endregion */
 
