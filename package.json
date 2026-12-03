@@ -1,6 +1,6 @@
 {
     "name": "diarian",
-    "version": "1.2.38",
+    "version": "1.2.39",
     "description": "All-in-one journaling toolkit for Obsidian.",
     "main": "main.js",
     "scripts": {

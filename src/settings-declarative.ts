@@ -1,5 +1,5 @@
 import { moment, Platform, Setting, SettingDefinitionItem } from 'obsidian';
-import { DEFAULT_REVIEW_DATE_FORMAT, Unit, getTimeSpanTitle, logLevel, printToConsole } from './constants';
+import { DEFAULT_FORMAT, DEFAULT_REVIEW_DATE_FORMAT, Unit, getTimeSpanTitle, logLevel, printToConsole } from './constants';
 import { getAllDailyNotes, getModifiedFolderAndFormat } from './get-daily-notes';
 import { displayRating, RatingStroke } from './views/rating-view';
 import type Diarian from './main';
@@ -28,6 +28,17 @@ const viewDescription = (before: string, view: string, after: string) => rich((f
     fragment.appendText(after);
 });
 
+const formatDescription = (after: string, view?: string, end = '') => rich(fragment => {
+    fragment.appendText('The ');
+    fragment.createEl('a', {
+        text: 'Moment.js',
+        attr: { href: 'https://momentjs.com/docs/#/displaying/format/' }
+    });
+    fragment.appendText(after);
+    if (view) fragment.createEl('strong', { text: view });
+    fragment.appendText(end);
+});
+
 const maxTimeSpan = (unit: Unit) => ({ day: 31, week: 52, month: 24, year: 100 }[unit]);
 
 export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDefinitionItem[] {
@@ -35,11 +46,31 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
     const settings = plugin.settings;
     const calendarStartDay = ({ gregory: 'Sunday', hebrew: 'Sunday', islamic: 'Saturday', iso8601: 'Monday' } as Record<string, string>)[settings.calendarType];
     const boldOnThisDay = (before: string, after: string) => viewDescription(before, 'On this day', after);
-    const renderReviewDateFormat = (key: 'calPreviousNoteDateFormat' | 'onThisDayNoteDateFormat') => (setting: Setting) => {
-        setting.addMomentFormat(input => input
-            .setDefaultFormat(DEFAULT_REVIEW_DATE_FORMAT)
-            .setValue(settings[key])
-            .onChange(value => host.setControlValue(key, value)));
+    type FormatKey = 'overriddenFormat' | 'headingFormat' | 'calPreviousNoteDateFormat' | 'onThisDayNoteDateFormat' | 'dateStampFormat' | 'timeStampFormat';
+    let timestampSample: HTMLSpanElement | undefined;
+
+    const updateTimestampSample = () => {
+        if (!timestampSample) return;
+        const now = moment();
+        timestampSample.setText(`— ${now.format(settings.dateStampFormat)} ${now.format(settings.timeStampFormat)} —`);
+    };
+
+    const renderFormat = (key: FormatKey, defaultFormat: string, previewLabel?: string) => (setting: Setting) => {
+        if (previewLabel) {
+            setting.descEl.createEl('br');
+            setting.descEl.appendText(previewLabel);
+        }
+        const sample = previewLabel ? setting.descEl.createSpan({ cls: 'text-accent' }) : undefined;
+
+        setting.addMomentFormat(input => {
+            input.setDefaultFormat(defaultFormat);
+            if (sample) input.setSampleEl(sample);
+            input.setValue(settings[key]).onChange(value => {
+                const save = host.setControlValue(key, value);
+                if (key === 'dateStampFormat' || key === 'timeStampFormat') updateTimestampSample();
+                return save;
+            });
+        });
     };
 
     return [
@@ -79,9 +110,9 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                 },
                 {
                     name: 'New daily notes date format',
-                    desc: 'The Moment.js date format used to recognize and create daily notes.',
+                    desc: formatDescription(' date format used to recognize and create daily notes.'),
                     visible: () => settings.overrideFormat,
-                    control: { type: 'text', key: 'overriddenFormat', placeholder: 'YYYY-MM-DD' }
+                    render: renderFormat('overriddenFormat', DEFAULT_FORMAT, 'Dates will appear as: ')
                 }
             ]
         },
@@ -101,17 +132,8 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                 },
                 {
                     name: 'Heading format',
-                    desc: viewDescription('The Moment.js date format used for headings in the ', 'Calendar', ' view.'),
-                    render: (setting) => {
-                        setting.addMomentFormat((text) => text
-                            .setDefaultFormat('dddd, MMMM Do, YYYY')
-                            .setValue(settings.headingFormat)
-                            .onChange(async (value) => {
-                                settings.headingFormat = value;
-                                await plugin.saveSettings();
-                                plugin.refreshViews(true, false);
-                            }));
-                    }
+                    desc: formatDescription(' format for headings in the ', 'Calendar', ' view.'),
+                    render: renderFormat('headingFormat', 'dddd, MMMM Do, YYYY', 'Headings will appear as: ')
                 },
                 {
                     name: 'Disable banner images',
@@ -152,9 +174,9 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                 },
                 {
                     name: 'Previous note date format',
-                    desc: 'The Moment.js date format for previous-note headings beneath the Calendar.',
+                    desc: formatDescription(' date format for previous note headings beneath the ', 'Calendar', '.'),
                     visible: () => settings.calShowPastYears && settings.calShowPreviousNoteDates,
-                    render: renderReviewDateFormat('calPreviousNoteDateFormat')
+                    render: renderFormat('calPreviousNoteDateFormat', DEFAULT_REVIEW_DATE_FORMAT, 'Headings will appear as: ')
                 }
             ]
         },
@@ -189,9 +211,9 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                 },
                 {
                     name: 'Review heading date format',
-                    desc: boldOnThisDay('The Moment.js date format for headings in the ', ' view.'),
+                    desc: formatDescription(' date format for headings in the ', 'On this day', ' view.'),
                     visible: () => settings.onThisDayShowNoteDates,
-                    render: renderReviewDateFormat('onThisDayNoteDateFormat')
+                    render: renderFormat('onThisDayNoteDateFormat', DEFAULT_REVIEW_DATE_FORMAT, 'Headings will appear as: ')
                 },
                 {
                     name: 'Notifications',
@@ -262,19 +284,30 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
             items: [
                 {
                     name: 'Date format',
-                    desc: 'The Moment.js format for the date portion of inserted timestamps.',
-                    render: (setting) => {
-                        setting.addMomentFormat((text) => text.setDefaultFormat('M/D/YYYY').setValue(settings.dateStampFormat).onChange(async (value) => { settings.dateStampFormat = value; await plugin.saveSettings(); }));
-                    }
+                    desc: formatDescription(' format for the date part of timestamps.'),
+                    render: renderFormat('dateStampFormat', 'M/D/YYYY')
                 },
                 {
                     name: 'Time format',
-                    desc: 'The Moment.js format for the time portion of inserted timestamps.',
-                    render: (setting) => {
-                        setting.addMomentFormat((text) => text.setDefaultFormat('h:mm A').setValue(settings.timeStampFormat).onChange(async (value) => { settings.timeStampFormat = value; await plugin.saveSettings(); }));
-                    }
+                    desc: formatDescription(' format for the time part of timestamps.'),
+                    render: renderFormat('timeStampFormat', 'h:mm A')
                 },
-                { name: 'Timestamp preview', desc: `Timestamps appear as “${moment().format(settings.dateStampFormat)} ${moment().format(settings.timeStampFormat)}”. Current-day notes include only the time.` }
+                {
+                    name: 'Timestamps will appear as:',
+                    desc: rich(fragment => {
+                        fragment.appendText('If the active note is from the current day, only the time will be inserted.');
+                        fragment.createEl('br');
+                        fragment.appendText('Otherwise, both the date and the time will be inserted.');
+                    }),
+                    render: (setting) => {
+                        setting.setName(rich(fragment => {
+                            fragment.appendText('Timestamps will appear as:');
+                            fragment.createEl('br');
+                            timestampSample = fragment.createSpan({ cls: 'text-accent' });
+                            updateTimestampSample();
+                        }));
+                    }
+                }
             ]
         },
         {

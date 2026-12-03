@@ -298,7 +298,7 @@ export class DiarianSettingTab extends PluginSettingTab {
         (this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
         await this.plugin.saveSettings();
 
-        const refreshCalendar = ['calendarType', 'disableFuture', 'calRotateImages', 'calImageRotationInterval',
+        const refreshCalendar = ['calendarType', 'headingFormat', 'disableFuture', 'calRotateImages', 'calImageRotationInterval',
             'calShowPastYears', 'calShowPreviousNoteDates', 'calPreviousNoteDateFormat'];
         const refreshBoth = ['calDisableBanners', 'showNoteTitle', 'previewLength', 'notePrevDisplay', 'prevDisableBanners',
             'reviewInterval', 'reviewIntervalUnit', 'reviewDelay', 'reviewDelayUnit', 'onThisDaySyncSelectedDate'];
