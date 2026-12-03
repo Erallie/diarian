@@ -149,7 +149,7 @@ export class ImportView extends Modal {
         let dupProps = 'codeblock' as DupProps;
 
         function addPropsSetting() {
-            const dupEntryMapped = dupEntryMap[dupEntry as DupEntry];
+            const dupEntryMapped = dupEntryMap[dupEntry];
             if (dupEntryMapped == DupEntry.append) {
                 propsDiv.createSpan();
                 new Setting(propsDiv)
@@ -214,13 +214,13 @@ export class ImportView extends Modal {
         /* const importDescNotes = importDesc.createEl('ul');
         const importNotes1 = importDescNotes.createEl('li', { text: 'Attachments will be uploaded to the location specified under ' });
         importNotes1.createEl('strong', { text: 'Settings → Files and links → Default location for new attachments' });
-        importNotes1.createEl('span', { text: '.' })
+        importNotes1.createSpan({ text: '.' })
         const importNotes2 = importDescNotes.createEl('li', { text: 'Properties will be populated according to the data you exported from Diarium.' })
         const importNotes2a = importNotes2.createEl('ul');
         const importNotes2a1 = importNotes2a.createEl('li', { text: 'The ' })
         importNotes2a1.createEl('strong', { text: 'rating' });
-        importNotes2a1.createEl('span', { text: ' property name can be set under ' }).createEl('strong', { text: 'Settings → Diarian → Rating → Property name' });
-        importNotes2a1.createEl('span', { text: '.' }); */
+        importNotes2a1.createSpan({ text: ' property name can be set under ' }).createEl('strong', { text: 'Settings → Diarian → Rating → Property name' });
+        importNotes2a1.createSpan({ text: '.' }); */
         importDesc.createEl('br');
         importDesc.appendText('View ')
         importDesc.createEl("a", {
@@ -246,14 +246,14 @@ export class ImportView extends Modal {
             const textArray = msg.split('\n');
             if (cls) {
                 for (let i = 0; i < textArray.length; i++) {
-                    text.createEl('span', { text: textArray[i], cls: cls })
+                    text.createSpan({ text: textArray[i], cls: cls })
                     if (i != textArray.length - 1)
                         text.createEl('br');
                 }
             }
             else {
                 for (let i = 0; i < textArray.length; i++) {
-                    text.createEl('span', { text: textArray[i] })
+                    text.createSpan({ text: textArray[i] })
                     if (i != textArray.length - 1)
                         text.createEl('br');
                 }
@@ -263,7 +263,7 @@ export class ImportView extends Modal {
                 .setName(text);
         }
 
-        importButton.onclick = async () => { //functions for the import process
+        const importFiles = async () => {
             // const { files: datafiles } = jsonFile;
             const { files: datafiles } = zipFile;
             if (datafiles === null || !datafiles.length) {
@@ -282,7 +282,7 @@ export class ImportView extends Modal {
 
             const mapViewProperty = getMapViewProperty();
 
-            let { format, folder }: any = getModifiedFolderAndFormat(this.plugin.settings);
+            let { format, folder } = getModifiedFolderAndFormat(this.plugin.settings);
 
             for (let i = 0; i < datafiles.length; i++) {
                 let index = 0;
@@ -290,8 +290,8 @@ export class ImportView extends Modal {
 
                 if (datafiles[i].name.endsWith('.json')) {
                     const srcText = await datafiles[i].text();
-                    const data = JSON.parse(srcText);
-                    if (data.date) {
+                    const data = JSON.parse(srcText) as DiariumEntry | DiariumEntry[];
+                    if (!Array.isArray(data)) {
                         // printToConsole(logLevel.log, 'Is separate entry');
                         progressMax = datafiles.length;
                         index++;
@@ -300,7 +300,7 @@ export class ImportView extends Modal {
                     }
                     else {
                         // printToConsole(logLevel.log, 'Contains all entries');
-                        const dataArray: Array<any> = data;
+                        const dataArray = data;
                         progressMax = datafiles.length + dataArray.length - 1;
                         for (const data of dataArray) {
                             index++;
@@ -372,9 +372,9 @@ export class ImportView extends Modal {
                             new TextWriter()
                         );
 
-                        const parsedData = JSON.parse(text);
+                        const parsedData = JSON.parse(text) as DiariumEntry | DiariumEntry[];
 
-                        const dataArray: Array<any> = Array.isArray(parsedData)
+                        const dataArray = Array.isArray(parsedData)
                             ? parsedData
                             : [parsedData];
 
@@ -474,13 +474,8 @@ export class ImportView extends Modal {
                         continue;
                     }
 
-                    let content: ArrayBuffer;
-                    await entry.getData(new BlobWriter())
-                        .then(async result => {
-                            await result.arrayBuffer().then(arrayBuffer => {
-                                content = arrayBuffer;
-                            });
-                        });
+                    const attachment = await entry.getData(new BlobWriter());
+                    const content = await attachment.arrayBuffer();
 
                     const filePath = normalizePath(`${folder}${fileMoment.format(format)}.md`);
 
@@ -525,10 +520,8 @@ export class ImportView extends Modal {
                             continue;
                     } */
 
-                    await this.app.fileManager.getAvailablePathForAttachment(name, note.path)
-                        .then(filePath => {
-                            createAttachment(note, filePath, content, fileMoment);
-                        });
+                    const attachmentPath = await this.app.fileManager.getAvailablePathForAttachment(name, note.path);
+                    await createAttachment(note, attachmentPath, content, fileMoment);
                 }
 
                 await reader.close();
@@ -543,7 +536,18 @@ export class ImportView extends Modal {
             printToConsole(logLevel.info, finishedText);
 
 
-        }
+        };
+
+        importButton.onclick = () => {
+            importButton.disabled = true;
+            void importFiles().catch(error => {
+                const message = `Could not complete import: ${error}`;
+                setText(message);
+                printToConsole(logLevel.error, message);
+            }).finally(() => {
+                importButton.disabled = false;
+            });
+        };
 
     }
 
@@ -558,19 +562,21 @@ interface DocxParagraph {
     text: string;
 }
 
-interface DiariumDocxEntry {
+interface DiariumEntry {
     date: string;
-    html: string;
+    html?: string;
+    heading?: string;
+    tracker?: string[];
     tags?: string[];
     people?: string[];
     weather?: string;
     sun?: string;
     lunar?: string;
-    location?: string;
+    location?: string | [number, number];
     rating?: number;
 }
 
-async function readDiariumDocx(file: Blob): Promise<DiariumDocxEntry[]> {
+async function readDiariumDocx(file: Blob): Promise<DiariumEntry[]> {
     const reader = new ZipReader(new BlobReader(file));
 
     try {
@@ -599,7 +605,7 @@ async function readDiariumDocx(file: Blob): Promise<DiariumDocxEntry[]> {
 
 function parseDiariumDocx(
     documentXml: string
-): DiariumDocxEntry[] {
+): DiariumEntry[] {
     const parser = new DOMParser();
     const xml = parser.parseFromString(
         documentXml,
@@ -615,7 +621,7 @@ function parseDiariumDocx(
     }
 
     const paragraphs = getDocxParagraphs(xml);
-    const importedEntries: DiariumDocxEntry[] = [];
+    const importedEntries: DiariumEntry[] = [];
 
     let currentParagraphs: DocxParagraph[] = [];
 
@@ -729,7 +735,7 @@ function readDocxParagraphText(
 
 function createEntryFromDocxParagraphs(
     paragraphs: DocxParagraph[]
-): DiariumDocxEntry | null {
+): DiariumEntry | null {
     const dateParagraph = paragraphs.find(
         (paragraph) => paragraph.style === 'Date'
     );
@@ -760,7 +766,7 @@ function createEntryFromDocxParagraphs(
             paragraph.style === 'TagsLocation'
     );
 
-    const data: DiariumDocxEntry = {
+    const data: DiariumEntry = {
         date,
         html: createDocxEntryHtml(contentParagraphs)
     };
@@ -841,7 +847,7 @@ function createDocxEntryHtml(
 }
 
 function applyDocxMetadata(
-    data: DiariumDocxEntry,
+    data: DiariumEntry,
     metadataText: string
 ): void {
     const metadataLines = metadataText
@@ -913,15 +919,15 @@ async function createAttachment(note: TFile, filePath: string, content: ArrayBuf
 
     const index = filePath.lastIndexOf('/');
     if (index != -1) {
-        const folderPath = filePath.slice(0, filePath.lastIndexOf('/'));
+        const folderPath = filePath.slice(0, index);
         if (!this.app.vault.getFolderByPath(folderPath)) {
-            this.app.vault.createFolder(folderPath);
+            await this.app.vault.createFolder(folderPath);
         }
     }
 
-    this.app.vault.createBinary(filePath, content, { ctime: Number.parseInt(fileMoment.format('x')) });
+    await this.app.vault.createBinary(filePath, content, { ctime: Number.parseInt(fileMoment.format('x')) });
     //attach to file
-    this.app.vault.process(note, (data: string) => {
+    await this.app.vault.process(note, (data: string) => {
         data += `\n\n![[${filePath}]]`;
         return data;
     }, { ctime: Number.parseInt(fileMoment.format('x')) })
@@ -929,12 +935,20 @@ async function createAttachment(note: TFile, filePath: string, content: ArrayBuf
 
 
 
-async function createEntry(data: any, format: string, folder: string, mapViewProperty: string, plugin: Diarian, dupEntry: DupEntry, dupProps: DupProps, trackerValue: TrackerProps) {
+async function createEntry(data: DiariumEntry, format: string, folder: string, mapViewProperty: string, plugin: Diarian, dupEntry: DupEntry, dupProps: DupProps, trackerValue: TrackerProps) {
+    if (typeof data?.date !== 'string' || !data.date.trim()) {
+        printToConsole(logLevel.warn, 'Skipping an imported entry with no date.');
+        return;
+    }
     const noteMoment = moment(data.date, 'YYYY-MM-DD[T]HH:mm:ss.SSSSSS');
+    if (!noteMoment.isValid()) {
+        printToConsole(logLevel.warn, `Skipping an imported entry with an invalid date: ${data.date}`);
+        return;
+    }
     await writeNote(noteMoment, formatContent(data, noteMoment, mapViewProperty, plugin, trackerValue), format, folder, dupEntry, dupProps);
 }
 
-export async function writeNote(date: moment.Moment, content: { frontmatter: string, frontmatterObj: any, body: string }, format: string, alteredFolder: string, dupEntry: DupEntry, dupProps: DupProps, newNote?: boolean, plugin?: Diarian) {
+export async function writeNote(date: moment.Moment, content: { frontmatter: string, frontmatterObj: Record<string, unknown>, body: string }, format: string, alteredFolder: string, dupEntry: DupEntry, dupProps: DupProps, newNote?: boolean, plugin?: Diarian) {
 
     const noteFormat = date.format(format);
 
@@ -954,14 +968,14 @@ export async function writeNote(date: moment.Moment, content: { frontmatter: str
     if (fileExists) {
         if (newNote) {
             if (plugin)
-                openDailyNote(fileExists, plugin, this.app, true);
+                await openDailyNote(fileExists, plugin, this.app, true);
             else printToConsole(logLevel.warn, `Cannot open ${fileExists.name}:\nPlugin is not defined!`);
         }
         else {
-            const dupEntryMapped = dupEntryMap[dupEntry as DupEntry];
+            const dupEntryMapped = dupEntryMap[dupEntry];
             switch (dupEntryMapped) {
                 case DupEntry.lastEntry:
-                    this.app.vault.process(fileExists, () => {
+                    await this.app.vault.process(fileExists, () => {
                         if (content.frontmatter && content.frontmatter != '')
                             return content.frontmatter + '\n' + content.body;
                         else
@@ -971,26 +985,26 @@ export async function writeNote(date: moment.Moment, content: { frontmatter: str
                 case DupEntry.firstEntry:
                     skippedMoments[skippedMoments.length] = date;
                     break;
-                case DupEntry.append:
-                    const dupPropsMapped = dupPropsMap[dupProps as DupProps];
+                case DupEntry.append: {
+                    const dupPropsMapped = dupPropsMap[dupProps];
                     switch (dupPropsMapped) {
                         case DupProps.codeblock:
-                            this.app.vault.process(fileExists, (data: string) => {
+                            await this.app.vault.process(fileExists, (data: string) => {
                                 if (content.frontmatter && content.frontmatter != '')
                                     return data + '\n\n---\n\n' + '```\n' + content.frontmatter + '\n```' + '\n\n' + content.body;
                                 else return data + '\n\n---\n\n' + content.body;
                             })
                             break;
                         case DupProps.firstEntry:
-                            this.app.vault.process(fileExists, (data: string) => {
+                            await this.app.vault.process(fileExists, (data: string) => {
                                 return data + '\n\n---\n\n' + content.body;
                             })
                             break;
                         case DupProps.lastEntry:
-                            this.app.vault.process(fileExists, (data: string) => {
+                            await this.app.vault.process(fileExists, (data: string) => {
                                 return data + '\n\n---\n\n' + content.body;
                             })
-                            this.app.fileManager.processFrontMatter(fileExists, (frontmatter: any) => {
+                            await this.app.fileManager.processFrontMatter(fileExists, (frontmatter: Record<string, unknown>) => {
                                 for (let [key, value] of Object.entries(content.frontmatterObj)) {
                                     frontmatter[key] = value;
                                 }
@@ -1000,6 +1014,7 @@ export async function writeNote(date: moment.Moment, content: { frontmatter: str
                             printToConsole(logLevel.warn, `Cannot append properties:\n${dupProps} is not an appropriate setting for duplicate properties!`);
                     }
                     break;
+                }
                 default:
                     printToConsole(logLevel.warn, `Cannot create new note:\n${dupEntry} is not an appropriate setting for duplicate entries!`);
             }
@@ -1011,11 +1026,10 @@ export async function writeNote(date: moment.Moment, content: { frontmatter: str
             newContent = content.frontmatter + '\n' + content.body;
         else
             newContent = content.body;
-        await this.app.vault.create(newPath, newContent, { ctime: Number.parseInt(date.format('x')) });
+        const note: TFile = await this.app.vault.create(newPath, newContent, { ctime: Number.parseInt(date.format('x')) });
         if (newNote) {
-            const note = this.app.vault.getFileByPath(newPath);
             if (plugin)
-                openDailyNote(note, plugin, this.app, true);
+                await openDailyNote(note, plugin, this.app, true);
             else printToConsole(logLevel.warn, `Cannot open ${note.name}:\nPlugin is not defined!`);
         }
 
@@ -1025,7 +1039,7 @@ export async function writeNote(date: moment.Moment, content: { frontmatter: str
 
 
 // Transformation functions
-function formatContent(array: any, moment: moment.Moment, mapViewProperty: string, plugin: Diarian, trackerValue: TrackerProps) {
+function formatContent(array: DiariumEntry, moment: moment.Moment, mapViewProperty: string, plugin: Diarian, trackerValue: TrackerProps) {
 
     let frontmatter = '---';
     if (array.location) {
@@ -1059,18 +1073,20 @@ function formatContent(array: any, moment: moment.Moment, mapViewProperty: strin
         for (let string of array.tracker) {
             const markdownString = htmlToMarkdown(string);
 
-            const trackerValueMapped = trackerPropsMap[trackerValue as TrackerProps];
+            const trackerValueMapped = trackerPropsMap[trackerValue];
             switch (trackerValueMapped) {
-                case TrackerProps.firstColon:
+                case TrackerProps.firstColon: {
                     const keyFirst = markdownString.slice(0, markdownString.indexOf(': '));
                     const valueFirst = markdownString.slice(markdownString.indexOf(': ') + 2);
                     frontmatter += `\n"${keyFirst}": "${valueFirst}"`;
                     break;
-                case TrackerProps.lastColon:
+                }
+                case TrackerProps.lastColon: {
                     const keyLast = markdownString.slice(0, markdownString.lastIndexOf(': '));
                     const valueLast = markdownString.slice(markdownString.lastIndexOf(': ') + 2);
                     frontmatter += `\n"${keyLast}": "${valueLast}"`;
                     break;
+                }
 
             }
         }
@@ -1085,23 +1101,13 @@ function formatContent(array: any, moment: moment.Moment, mapViewProperty: strin
         body += `${htmlToMarkdown(array.html)}`;
     }
 
-    let frontmatterObj: any = {};
+    const frontmatterObj: Record<string, unknown> = {};
     if (array.location)
         frontmatterObj[mapViewProperty] = array.location.toString();
     if (array.rating)
         frontmatterObj[plugin.settings.ratingProp] = `${array.rating}/5`;
-    if (array.tags && array.tags.length != 0) {
-        frontmatterObj['tags'] = [];
-        for (let i in array.tags) {
-            frontmatterObj['tags'][i] = array.tags[i];
-        }
-    }
-    if (array.people && array.people.length != 0) {
-        frontmatterObj['people'] = [];
-        for (let i in array.people) {
-            frontmatterObj['people'][i] = array.people[i];
-        }
-    }
+    if (array.tags?.length) frontmatterObj.tags = array.tags;
+    if (array.people?.length) frontmatterObj.people = array.people;
     if (array.weather)
         frontmatterObj['weather'] = array.weather;
     if (array.sun && array.sun != '') {
@@ -1162,9 +1168,6 @@ function parseSun(noteMoment: moment.Moment, sun: string) {
 export function getMapViewProperty() {
     /* from: https://github.com/liamcain/obsidian-daily-notes-interface/blob/123969e461b7b0927c91fe164a77da05f43aba6a/src/settings.ts#L22 */
     try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        // const { internalPlugins } = <any>window.app;
-        // const mapView = (<any>window.app).plugins.getPlugin("map-view");
 
         const pluginManager = (this.app).plugins;
 

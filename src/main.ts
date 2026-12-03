@@ -15,6 +15,7 @@ import { ConvertView } from './views/format-view';
 export default class Diarian extends Plugin {
     settings: DiarianSettings;
     dailyNotes: TFile[] = [];
+    calendarSelectedDate?: Date;
     defaultRating: number;
     defMaxRating: number;
     ratingStatBar: HTMLElement;
@@ -29,7 +30,7 @@ export default class Diarian extends Plugin {
 
         this.app.workspace.onLayoutReady(() => {
 
-            const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+            const { folder, format } = getModifiedFolderAndFormat(this.settings);
             this.dailyNotes = getAllDailyNotes(folder, format);
             this.sortDailyNotes(folder, format);
             this.refreshViews(true, true);
@@ -38,7 +39,7 @@ export default class Diarian extends Plugin {
             //#region Events for updating notes
             this.registerEvent( //on rename
                 this.app.vault.on('rename', (file, oldPath) => {
-                    const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+                    const { folder, format } = getModifiedFolderAndFormat(this.settings);
                     if (file instanceof TFile) {
                         if (isDailyNote(file, folder, format, oldPath)) {
                             this.dailyNotes = this.dailyNotes.filter(thisFile => {
@@ -58,7 +59,7 @@ export default class Diarian extends Plugin {
 
             this.registerEvent( //on create
                 this.app.vault.on('create', (file) => {
-                    const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+                    const { folder, format } = getModifiedFolderAndFormat(this.settings);
                     if (file instanceof TFile && isDailyNote(file, folder, format)) {
                         // printToConsole(logLevel.log, isDailyNote(file, folder, format).toString());
                         this.dailyNotes[this.dailyNotes.length] = file;
@@ -70,7 +71,7 @@ export default class Diarian extends Plugin {
 
             this.registerEvent( //on delete
                 this.app.vault.on('delete', (file) => {
-                    const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+                    const { folder, format } = getModifiedFolderAndFormat(this.settings);
                     if (file instanceof TFile && isDailyNote(file, folder, format)) {
                         this.dailyNotes = this.dailyNotes.filter(thisFile => {
                             return (thisFile != file);
@@ -82,12 +83,13 @@ export default class Diarian extends Plugin {
 
             //#endregion
 
-            setTimeout(() => {
+            const startupTimer = window.setTimeout(() => {
                 if (this.settings.onThisDayStartup)
-                    this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc);
+                    void this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
                 if (this.settings.calStartup)
-                    this.openLeaf(ViewType.calendarView, this.settings.calLocation);
-            }, 100); // Adjust the delay as necessary
+                    void this.openLeaf(ViewType.calendarView, this.settings.calLocation).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
+            }, 100);
+            this.register(() => window.clearTimeout(startupTimer));
 
             this.configureNotificationSchedule(true);
         });
@@ -139,7 +141,7 @@ export default class Diarian extends Plugin {
                     // If checking is true, we're simply "checking" if the command can be run.
                     // If checking is false, then we want to actually perform the operation.
 
-                    const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+                    const { folder, format } = getModifiedFolderAndFormat(this.settings);
                     // printToConsole(logLevel.log, 'can open view');
                     return this.checkCallback(checking, 'insert-rating', markdownView.file, folder, format, ratingStatBar);
                     // This command will only show up in Command Palette when the check function returns true
@@ -159,7 +161,7 @@ export default class Diarian extends Plugin {
                     // If checking is true, we're simply "checking" if the command can be run.
                     // If checking is false, then we want to actually perform the operation.
 
-                    const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+                    const { folder, format } = getModifiedFolderAndFormat(this.settings);
                     // printToConsole(logLevel.log, 'can open view');
                     return this.checkCallback(checking, 'show-in-calendar', markdownView.file, folder, format);
                     // This command will only show up in Command Palette when the check function returns true
@@ -179,7 +181,7 @@ export default class Diarian extends Plugin {
                     // If checking is true, we're simply "checking" if the command can be run.
                     // If checking is false, then we want to actually perform the operation.
 
-                    const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+                    const { folder, format } = getModifiedFolderAndFormat(this.settings);
 
                     // printToConsole(logLevel.log, 'can open view');
                     return this.checkCallback(checking, 'next-note', markdownView.file, folder, format);
@@ -200,7 +202,7 @@ export default class Diarian extends Plugin {
                     // If checking is true, we're simply "checking" if the command can be run.
                     // If checking is false, then we want to actually perform the operation.
 
-                    const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+                    const { folder, format } = getModifiedFolderAndFormat(this.settings);
                     // printToConsole(logLevel.log, 'can open view');
                     return this.checkCallback(checking, 'previous-note', markdownView.file, folder, format);
                     // This command will only show up in Command Palette when the check function returns true
@@ -236,7 +238,7 @@ export default class Diarian extends Plugin {
             name: 'Open calendar',
             icon: 'lucide-calendar',
             callback: () => {
-                this.openLeaf(ViewType.calendarView, this.settings.calLocation);
+                void this.openLeaf(ViewType.calendarView, this.settings.calLocation).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
             }
         });
 
@@ -245,7 +247,7 @@ export default class Diarian extends Plugin {
             name: 'Open on this day',
             icon: 'lucide-history',
             callback: () => {
-                this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc);
+                void this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
             }
         });
 
@@ -348,7 +350,7 @@ export default class Diarian extends Plugin {
     }
 
     async onFileOpen(ratingStatBar: HTMLElement, file: TFile | null) {
-        const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+        const { folder, format } = getModifiedFolderAndFormat(this.settings);
         if (file instanceof TFile && isDailyNote(file, folder, format)) {
             this.refreshViews(true, false, getMoment(file, folder, format));
             const rating = await this.app.metadataCache.getCache(file.path)?.frontmatter?.[this.settings.ratingProp];
@@ -395,7 +397,7 @@ export default class Diarian extends Plugin {
                 .setTitle('Open calendar')
                 .setIcon('lucide-calendar')
                 .onClick(() => {
-                    this.openLeaf(ViewType.calendarView, this.settings.calLocation);
+                    void this.openLeaf(ViewType.calendarView, this.settings.calLocation).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
                 }));
 
         menu.addItem((item) => // Open on this day
@@ -403,7 +405,7 @@ export default class Diarian extends Plugin {
                 .setTitle('Open on this day')
                 .setIcon('lucide-history')
                 .onClick(() => {
-                    this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc);
+                    void this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
                 }));
 
         menu.addItem((item) => // Open importer
@@ -465,7 +467,7 @@ export default class Diarian extends Plugin {
         else {
             // Our view could not be found in the workspace, create a new leaf
 
-            const mappedLeafType = leafTypeMap[leafType as LeafType];
+            const mappedLeafType = leafTypeMap[leafType];
             switch (mappedLeafType) {
                 case LeafType.tab:
                     leaf = workspace.getLeaf(false);
@@ -485,19 +487,20 @@ export default class Diarian extends Plugin {
         }
 
         // "Reveal" the leaf in case it is in a collapsed sidebar
-        workspace.revealLeaf(leaf!);
+        if (leaf) await workspace.revealLeaf(leaf);
     }
 
     checkCallback(checking: boolean, commandID: string, file: TFile, folder: string, format: string, statBar?: HTMLElement) {
         if (isDailyNote(file, folder, format)) {
             // printToConsole(logLevel.log, 'can open view');
             switch (commandID) {
-                case 'show-in-calendar':
+                case 'show-in-calendar': {
                     if (checking) return true;
                     const noteMoment = getMoment(file, folder, format);
                     this.refreshViews(true, false, noteMoment);
-                    this.openLeaf(ViewType.calendarView, this.settings.calLocation);
+                    void this.openLeaf(ViewType.calendarView, this.settings.calLocation).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
                     break;
+                }
                 case 'insert-rating':
                     if (checking) return true;
                     // if (statBar)
@@ -505,7 +508,8 @@ export default class Diarian extends Plugin {
                         this.openRatingView(statBar);
                     else
                         this.openRatingView(this.ratingStatBar);
-                default:
+                    break;
+                default: {
                     const index = this.dailyNotes.findIndex((note) => {
                         return (note == file);
                     });
@@ -515,23 +519,20 @@ export default class Diarian extends Plugin {
                                 if (index != this.dailyNotes.length - 1) return true;
                                 else return false;
                             }
-                            void this.app.workspace.getLeaf(false).openFile(this.dailyNotes[index + 1]);
+                            void this.app.workspace.getLeaf(false).openFile(this.dailyNotes[index + 1]).catch(error =>
+                                printToConsole(logLevel.error, `Could not open daily note: ${error}`));
                             break;
                         case 'previous-note':
                             if (checking) {
                                 if (index != 0) return true;
                                 else return false;
                             }
-                            void this.app.workspace.getLeaf(false).openFile(this.dailyNotes[index - 1]);
+                            void this.app.workspace.getLeaf(false).openFile(this.dailyNotes[index - 1]).catch(error =>
+                                printToConsole(logLevel.error, `Could not open daily note: ${error}`));
                             break;
                     }
+                }
             }
-            /* if (commandID == 'show-in-calendar') {
-                if (checking) return true;
-                const noteMoment = getMoment(file, folder, format);
-                this.refreshViews(true, false, noteMoment);
-                this.openLeaf(ViewType.calendarView, this.settings.calLocation);
-            } */
 
         }
         else if (checking) return false;
@@ -539,7 +540,7 @@ export default class Diarian extends Plugin {
 
     addMenuItem(menu: Menu, commandID: string, title: string, icon: IconName, file?: TFile) {
         let isAvailable = false;
-        const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+        const { folder, format } = getModifiedFolderAndFormat(this.settings);
         if (file) {
             isAvailable = this.checkCallback(true, commandID, file, folder, format) || false;
             if (isAvailable) {
@@ -571,6 +572,11 @@ export default class Diarian extends Plugin {
         }
     }
 
+    setCalendarSelectedDate(date: Date) {
+        this.calendarSelectedDate = date;
+        if (this.settings.onThisDaySyncSelectedDate) this.refreshViews(false, true);
+    }
+
     refreshViews(refCalView: boolean, refRevView: boolean, startMoment?: moment.Moment) {
         if (refCalView) {
             const calView = this.app.workspace.getLeavesOfType(ViewType.calendarView);
@@ -587,7 +593,7 @@ export default class Diarian extends Plugin {
             for (let leaf of revView) {
                 let view = leaf.view;
                 if (view instanceof OnThisDayView) {
-                    view.refresh(this, startMoment?.toDate());
+                    view.refresh(this);
                 }
             }
         }
@@ -607,7 +613,7 @@ export default class Diarian extends Plugin {
             this.notificationTimeoutID = null;
         }
 
-        const mappedNotifType = notifTypeMap[this.settings.revNotifType as NotifType];
+        const mappedNotifType = notifTypeMap[this.settings.revNotifType];
         if (mappedNotifType === NotifType.none) {
             if (this.reminderIntervalID !== null) {
                 window.clearInterval(this.reminderIntervalID);
@@ -622,7 +628,7 @@ export default class Diarian extends Plugin {
             else this.setReminder();
         }
 
-        if (notificationTimeMap[this.settings.notificationTime as NotificationTime] === NotificationTime.specificTime) {
+        if (notificationTimeMap[this.settings.notificationTime] === NotificationTime.specificTime) {
             this.scheduleNextDailyNotification();
         }
         else if (notifyAtLaunch) {
@@ -652,15 +658,10 @@ export default class Diarian extends Plugin {
     }
 
     openNotif() {
-        const mappedNotifType = notifTypeMap[this.settings.revNotifType as NotifType];
+        const mappedNotifType = notifTypeMap[this.settings.revNotifType];
         if (mappedNotifType === NotifType.none) return;
 
         const now = moment();
-        const notifInfo = this.settings.notifInfo;
-        const reminderDue = mappedNotifType === NotifType.modal
-            && notifInfo.needToRemind
-            && notifInfo.reminderTime !== undefined
-            && now.isSameOrAfter(moment(notifInfo.reminderTime));
         const priorNotes = getPriorNotes(this.dailyNotes, this);
         this.settings.notifInfo = {
             lastNotified: now,
@@ -674,23 +675,24 @@ export default class Diarian extends Plugin {
             case NotifType.modal:
                 new Notification(this.app, this).open();
                 break;
-            case NotifType.notice:
+            case NotifType.notice: {
                 const notice = new DocumentFragment;
                 const noticeSpan = notice.createSpan();
                 noticeSpan.textContent = 'You have daily notes from on this day!';
                 noticeSpan.createEl('br');
                 let noticeClick: HTMLSpanElement;
                 if (Platform.isDesktop) {
-                    noticeClick = noticeSpan.createEl('span', { text: 'Click here to view them!', cls: 'link' });
+                    noticeClick = noticeSpan.createSpan({ text: 'Click here to view them!', cls: 'link' });
                 }
                 else {
-                    noticeClick = noticeSpan.createEl('span', { text: 'Tap here to view them!', cls: 'link' });
+                    noticeClick = noticeSpan.createSpan({ text: 'Tap here to view them!', cls: 'link' });
                 }
                 noticeClick.onClickEvent(() => {
-                    this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc);
+                    void this.openLeaf(ViewType.onThisDayView, this.settings.onThisDayLoc).catch(error => printToConsole(logLevel.error, `Could not open Diarian view: ${error}`));
                 });
                 new Notice(notice, 0);
                 break;
+            }
             default:
                 printToConsole(logLevel.warn, 'Cannot set notification: invalid notification type ' + this.settings.revNotifType);
         }
@@ -702,7 +704,7 @@ export default class Diarian extends Plugin {
     }
 
     runInterval() {
-        const mappedNotifType = notifTypeMap[this.settings.revNotifType as NotifType];
+        const mappedNotifType = notifTypeMap[this.settings.revNotifType];
         if (mappedNotifType !== NotifType.modal || !this.settings.notifInfo.needToRemind) {
             if (this.reminderIntervalID !== null) window.clearInterval(this.reminderIntervalID);
             this.reminderIntervalID = null;
@@ -723,7 +725,7 @@ export default class Diarian extends Plugin {
         let dateString = '';
         const now = moment();
 
-        const { folder, format }: any = getModifiedFolderAndFormat(this.settings);
+        const { folder, format } = getModifiedFolderAndFormat(this.settings);
         const noteDate = getMoment(view.file, folder, format);
 
         if (!isSameDay(noteDate, now))

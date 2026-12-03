@@ -9,8 +9,6 @@ import { DiarianSettings } from './settings';
 export function getDailyNoteSettings() {
     /* from: https://github.com/liamcain/obsidian-daily-notes-interface/blob/123969e461b7b0927c91fe164a77da05f43aba6a/src/settings.ts#L22 */
     try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        // const { internalPlugins } = <any>window.app;
         const { internalPlugins } = this.app;
 
         const { folder, format, template } =
@@ -148,7 +146,7 @@ export function getPriorNotes(allNotes: TFile[], plugin: Diarian, referenceMomen
     let filteredNotes: TFile[] = [];
     let i = 0;
 
-    const { format, folder }: any = getModifiedFolderAndFormat(plugin.settings);
+    const { format, folder } = getModifiedFolderAndFormat(plugin.settings);
 
     for (let note of allNotes) {
         const noteDate = getMoment(note, folder, format);
@@ -198,27 +196,8 @@ export function getPriorNotes(allNotes: TFile[], plugin: Diarian, referenceMomen
     return filteredNotes;
 }
 
-export function getNotesOnThisDayAcrossYears(allNotes: TFile[], folder: string, format: string, referenceMoment: moment.Moment) {
-    const refMonth = referenceMoment.month();
-    const refDate = referenceMoment.date();
-    const refYear = referenceMoment.year();
-
-    let filteredNotes: TFile[] = [];
-
-    for (let note of allNotes) {
-        const noteDate = getMoment(note, folder, format);
-        const isSameMonthDay = noteDate.month() == refMonth && noteDate.date() == refDate;
-        const isDifferentYear = noteDate.year() != refYear;
-        if (isSameMonthDay && isDifferentYear) {
-            filteredNotes.push(note);
-        }
-    }
-
-    return filteredNotes;
-}
-
 export function getModifiedFolderAndFormat(settings: DiarianSettings) {
-    let { format, folder }: any = getDailyNoteSettings();
+    let { format, folder } = getDailyNoteSettings();
     if (settings.overrideFolder) {
         folder = settings.overriddenFolder;
     }

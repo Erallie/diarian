@@ -1,13 +1,13 @@
 import { TFile, View, App, moment } from "obsidian";
 import NotePreview from "./note-preview";
-import { Unit } from 'src/constants';
+import { DEFAULT_REVIEW_DATE_FORMAT, Unit } from 'src/constants';
 import type Diarian from 'src/main';
 
 interface Props {
     notes: TFile[];
     thisMoment: moment.Moment;
     referenceMoment: moment.Moment;
-    /* wrapper?: React.JSX.Element; */
+    noteDateFormat?: string;
     view: View;
     plugin: Diarian;
     app: App;
@@ -66,22 +66,18 @@ export const getElapsedTimeTitle = (
     return joinParts(parts);
 };
 
-export const TimeSpan = ({ notes, thisMoment, referenceMoment, /* wrapper, */ view, plugin, app }: Props) => {
-    const unit = plugin.settings.reviewIntervalUnit;
-    // printToConsole(logLevel.log, thisMoment.toString());
-
-
-    const now = referenceMoment.clone().endOf('day');
-
+export const TimeSpan = ({ notes, thisMoment, referenceMoment, noteDateFormat, view, plugin, app }: Props) => {
     if (!notes.length) {
         return null;
     }
 
-    const component = (
+    const heading = noteDateFormat !== undefined
+        ? thisMoment.format(noteDateFormat.trim() ? noteDateFormat : DEFAULT_REVIEW_DATE_FORMAT)
+        : `${getElapsedTimeTitle(thisMoment, referenceMoment, plugin.settings.reviewIntervalUnit)} ago`;
+
+    return (
         <>
-            <h2>{
-                getElapsedTimeTitle(thisMoment, now, unit)
-            } ago</h2>
+            <h2>{heading}</h2>
 
             <div>
                 {notes.map((note) => (
@@ -93,11 +89,6 @@ export const TimeSpan = ({ notes, thisMoment, referenceMoment, /* wrapper, */ vi
         </>
     );
 
-    /* if (wrapper) {
-        return React.cloneElement(wrapper, {}, component);
-    } */
-
-    return component;
 };
 
 export default TimeSpan;

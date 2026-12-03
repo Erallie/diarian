@@ -1,5 +1,5 @@
-import { moment, Platform, SettingDefinitionItem } from 'obsidian';
-import { Unit, getTimeSpanTitle, logLevel, printToConsole } from './constants';
+import { moment, Platform, Setting, SettingDefinitionItem } from 'obsidian';
+import { DEFAULT_REVIEW_DATE_FORMAT, Unit, getTimeSpanTitle, logLevel, printToConsole } from './constants';
 import { getAllDailyNotes, getModifiedFolderAndFormat } from './get-daily-notes';
 import { displayRating, RatingStroke } from './views/rating-view';
 import type Diarian from './main';
@@ -7,7 +7,7 @@ import type Diarian from './main';
 export interface DeclarativeSettingsHost {
     plugin: Diarian;
     update(): void;
-    refreshDomState(): void;
+    setControlValue(key: string, value: unknown): Promise<void>;
 }
 
 const options = {
@@ -35,6 +35,12 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
     const settings = plugin.settings;
     const calendarStartDay = ({ gregory: 'Sunday', hebrew: 'Sunday', islamic: 'Saturday', iso8601: 'Monday' } as Record<string, string>)[settings.calendarType];
     const boldOnThisDay = (before: string, after: string) => viewDescription(before, 'On this day', after);
+    const renderReviewDateFormat = (key: 'calPreviousNoteDateFormat' | 'onThisDayNoteDateFormat') => (setting: Setting) => {
+        setting.addMomentFormat(input => input
+            .setDefaultFormat(DEFAULT_REVIEW_DATE_FORMAT)
+            .setValue(settings[key])
+            .onChange(value => host.setControlValue(key, value)));
+    };
 
     return [
         {
@@ -135,8 +141,20 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                 },
                 {
                     name: 'Display past notes',
-                    desc: viewDescription('Show notes from the selected date in past years beneath the ', 'Calendar', ' view.'),
+                    desc: boldOnThisDay('Show previous notes beneath the Calendar using your ', ' settings.'),
                     control: { type: 'toggle', key: 'calShowPastYears', defaultValue: true }
+                },
+                {
+                    name: 'Show dates in previous notes',
+                    desc: 'Use the date of the notes as each heading beneath the Calendar instead of how long ago they were written.',
+                    visible: () => settings.calShowPastYears,
+                    control: { type: 'toggle', key: 'calShowPreviousNoteDates', defaultValue: false }
+                },
+                {
+                    name: 'Previous note date format',
+                    desc: 'The Moment.js date format for previous-note headings beneath the Calendar.',
+                    visible: () => settings.calShowPastYears && settings.calShowPreviousNoteDates,
+                    render: renderReviewDateFormat('calPreviousNoteDateFormat')
                 }
             ]
         },
@@ -163,6 +181,17 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                     name: 'Review delay unit',
                     desc: 'The unit used by the review delay.',
                     control: { type: 'dropdown', key: 'reviewDelayUnit', options: options.unit, defaultValue: Unit.month }
+                },
+                {
+                    name: 'Show dates in review headings',
+                    desc: boldOnThisDay('Use the date of the notes as each heading in the ', ' view instead of how long ago they were written.'),
+                    control: { type: 'toggle', key: 'onThisDayShowNoteDates', defaultValue: false }
+                },
+                {
+                    name: 'Review heading date format',
+                    desc: boldOnThisDay('The Moment.js date format for headings in the ', ' view.'),
+                    visible: () => settings.onThisDayShowNoteDates,
+                    render: renderReviewDateFormat('onThisDayNoteDateFormat')
                 },
                 {
                     name: 'Notifications',
@@ -206,11 +235,11 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                 {
                     name: 'Sync to selected date',
                     desc: rich((fragment) => {
-                        fragment.appendText('Show notes in the ');
-                        fragment.createEl('strong', { text: 'On this day' });
-                        fragment.appendText(' view relative to the ');
+                        fragment.appendText('Use the ');
                         fragment.createEl('strong', { text: 'Calendar' });
-                        fragment.appendText(" view's selected date instead of today.");
+                        fragment.appendText(" view's selected date instead of today for both the ");
+                        fragment.createEl('strong', { text: 'On this day' });
+                        fragment.appendText(' view and the previous notes beneath the Calendar.');
                     }),
                     control: { type: 'toggle', key: 'onThisDaySyncSelectedDate', defaultValue: false }
                 }
@@ -288,9 +317,8 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                         setting.addButton((button) => button
                         .setIcon('lucide-refresh-ccw')
                         .setTooltip('Search the entire vault for daily notes. Use this feature sparingly!')
-                        .setWarning()
                         .onClick(() => {
-                            const { folder, format }: any = getModifiedFolderAndFormat(settings);
+                            const { folder, format } = getModifiedFolderAndFormat(settings);
                             plugin.dailyNotes = getAllDailyNotes(folder, format);
                             plugin.sortDailyNotes(folder, format);
                             plugin.refreshViews(true, true);

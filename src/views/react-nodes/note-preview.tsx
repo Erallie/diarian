@@ -32,7 +32,7 @@ export const NotePreview = ({ note, view, plugin, app }: Props) => {
             .substring(0, plugin.settings.previewLength);
         if (slicedContent != preSlicedContent) {
             slicedContent = slicedContent.slice(0, slicedContent.lastIndexOf(' '));
-            if (/[\.\/\?\!\,\;\:]/.test(slicedContent.charAt(slicedContent.length - 1))) {
+            if (/[./?!,;:]/.test(slicedContent.charAt(slicedContent.length - 1))) {
                 slicedContent = slicedContent.slice(0, slicedContent.length - 1);
             }
             slicedContent += '...';
@@ -50,14 +50,15 @@ export const NotePreview = ({ note, view, plugin, app }: Props) => {
                 view
             );
         }
-    })();
+    })().catch(error => printToConsole(logLevel.warn, `Could not render note preview: ${error}`, true));
 
 
-    const onClick = (evt: any) => {
-        openDailyNote(note, plugin, app, false, evt);
+    const onClick = (evt: React.MouseEvent) => {
+        void openDailyNote(note, plugin, app, false, evt).catch(error =>
+            printToConsole(logLevel.error, `Could not open daily note: ${error}`));
     };
 
-    const notePrevDisplayMapped = notePrevDisplayMap[plugin.settings.notePrevDisplay as NotePrevDisplay];
+    const notePrevDisplayMapped = notePrevDisplayMap[plugin.settings.notePrevDisplay];
     switch (notePrevDisplayMapped) {
         case NotePrevDisplay.callout:
             return (
@@ -100,7 +101,7 @@ export const NotePreview = ({ note, view, plugin, app }: Props) => {
 
 export default NotePreview;
 
-export function openDailyNote(note: TFile, plugin: Diarian, app: App, newNote: boolean, evt?: any) {
+export async function openDailyNote(note: TFile, plugin: Diarian, app: App, newNote: boolean, evt?: { button: number }) {
 
     let isMiddleButton = false;
     if (evt)
@@ -117,7 +118,7 @@ export function openDailyNote(note: TFile, plugin: Diarian, app: App, newNote: b
                 const file = (leaves[i].view as MarkdownView).file;
                 if (file == note) {
                     leaf = leaves[i];
-                    workspace.revealLeaf(leaf);
+                    await workspace.revealLeaf(leaf);
                     // printToConsole(logLevel.log, 'Same note is open');
                     break;
                 }
@@ -128,8 +129,8 @@ export function openDailyNote(note: TFile, plugin: Diarian, app: App, newNote: b
                     const file = (leaves[i].view as MarkdownView).file;
                     if (file == workspace.getActiveFile() && !leaves[i].getViewState().pinned && leaves[i].getRoot() === workspace.rootSplit) {
                         leaf = leaves[i];
-                        workspace.revealLeaf(leaf);
-                        leaf.openFile(note);
+                        await workspace.revealLeaf(leaf);
+                        await leaf.openFile(note);
                         // printToConsole(logLevel.log, 'Active view is markdown and not pinned');
                     }
                 }
@@ -141,8 +142,8 @@ export function openDailyNote(note: TFile, plugin: Diarian, app: App, newNote: b
                     const file = (leaves[i].view as MarkdownView).file;
                     if (file && isDailyNote(file, folder, format) && !leaves[i].getViewState().pinned && leaves[i].getRoot() === workspace.rootSplit) {
                         leaf = leaves[i];
-                        workspace.revealLeaf(leaf);
-                        leaf.openFile(note);
+                        await workspace.revealLeaf(leaf);
+                        await leaf.openFile(note);
                         // printToConsole(logLevel.log, 'Got daily note');
                         break;
                     }
@@ -154,8 +155,8 @@ export function openDailyNote(note: TFile, plugin: Diarian, app: App, newNote: b
                     const file = (leaves[i].view as MarkdownView).file;
                     if (file && !leaves[i].getViewState().pinned && leaves[i].getRoot() === workspace.rootSplit) {
                         leaf = leaves[i];
-                        workspace.revealLeaf(leaf);
-                        leaf.openFile(note);
+                        await workspace.revealLeaf(leaf);
+                        await leaf.openFile(note);
                         // printToConsole(logLevel.log, 'Got other markdown view');
                         break;
                     }
@@ -164,32 +165,32 @@ export function openDailyNote(note: TFile, plugin: Diarian, app: App, newNote: b
 
             if (!leaf) {
                 leaf = workspace.getLeaf(false);
-                leaf.openFile(note);
+                await leaf.openFile(note);
                 // printToConsole(logLevel.log, 'Created new leaf');
             }
         }
         else {
             // Our view could not be found in the workspace, create a new leaf
             leaf = workspace.getLeaf(false);
-            leaf.openFile(note);
+            await leaf.openFile(note);
         }
     }
     else {
         leaf = workspace.getLeaf(true);
-        leaf.openFile(note);
+        await leaf.openFile(note);
     }
 
     if (newNote) {
-        const newNoteModeMapped = newNoteModeMap[plugin.settings.newNoteMode as NewNoteMode];
+        const newNoteModeMapped = newNoteModeMap[plugin.settings.newNoteMode];
         switch (newNoteModeMapped) {
             case NewNoteMode.live:
-                leaf.setViewState({ type: 'markdown', state: { mode: 'source', source: false } });
+                await leaf.setViewState({ type: 'markdown', state: { mode: 'source', source: false } });
                 break;
             case NewNoteMode.reading:
-                leaf.setViewState({ type: 'markdown', state: { mode: 'preview', source: false } });
+                await leaf.setViewState({ type: 'markdown', state: { mode: 'preview', source: false } });
                 break;
             case NewNoteMode.source:
-                leaf.setViewState({ type: 'markdown', state: { mode: 'source', source: true } });
+                await leaf.setViewState({ type: 'markdown', state: { mode: 'source', source: true } });
                 break;
             default:
                 printToConsole(logLevel.warn, `Cannot set view mode:\n${plugin.settings.newNoteMode} is not a valid view mode!`);

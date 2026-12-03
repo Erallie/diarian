@@ -7,11 +7,13 @@ import {
 import { App, IconName, ItemView, WorkspaceLeaf, TFile, View, moment } from "obsidian";
 import { Root, createRoot } from "react-dom/client";
 import { Calendar, OnArgs } from 'react-calendar';
+import type { ComponentProps } from 'react';
 import type Diarian from 'src/main';
-import { getMoments, getMoment, getNoteByMoment, isSameDay, getModifiedFolderAndFormat, getNotesOnThisDayAcrossYears } from "src/get-daily-notes";
+import { getMoments, getNoteByMoment, isSameDay, getModifiedFolderAndFormat } from "src/get-daily-notes";
 import NotePreview from './note-preview';
 import { ViewType, printToConsole, logLevel } from 'src/constants';
 import { NewDailyNote } from "./new-note";
+import { OnThisDayNotes } from "./on-this-day-view";
 import { convertCalType } from 'src/settings';
 
 interface ContainerProps {
@@ -45,7 +47,7 @@ export class CalendarView extends ItemView {
         super(leaf);
         this.plugin = plugin;
         this.app = app;
-        this.startDate = new Date();
+        this.startDate = plugin.calendarSelectedDate ?? new Date();
         this.bannerKey = getBannerProperty();
     }
 
@@ -91,7 +93,6 @@ export class CalendarView extends ItemView {
 
     onResize() {
         const width = this.containerEl.getBoundingClientRect().width;
-        console.log(width); //
 
         let monthStepNew;
 
@@ -113,21 +114,26 @@ export class CalendarView extends ItemView {
         }
     }
 
-    async refresh(plugin: Diarian, newDate?: Date) {
+    refresh(plugin: Diarian, newDate?: Date) {
         this.plugin = plugin;
         this.bannerKey = getBannerProperty();
-        if (newDate && newDate !== undefined) this.startDate = newDate;
-        this.onClose();
-        this.onOpen();
+        if (newDate) {
+            this.startDate = newDate;
+            plugin.setCalendarSelectedDate(newDate);
+        }
+        void Promise.all([this.onClose(), this.onOpen()]).catch(error =>
+            printToConsole(logLevel.error, `Could not refresh view: ${error}`));
     }
 
 }
+
+type CalendarTile = Parameters<Extract<ComponentProps<typeof Calendar>['tileContent'], (...args: never[]) => unknown>>[0];
 
 const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: ContainerProps) => {
     const headingFormat = plugin.settings.headingFormat;
     const dailyNotes = plugin.dailyNotes;
     const bannerKey = thisComp.bannerKey;
-    const { folder, format }: any = getModifiedFolderAndFormat(plugin.settings);
+    const { folder, format } = getModifiedFolderAndFormat(plugin.settings);
     const filledDates = getMoments(dailyNotes, folder, format);
 
 
@@ -163,7 +169,7 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
         plugin.settings.calImageRotationInterval
     ]);
 
-    function tileClassName({ date, view }: any) {
+    function tileClassName({ date, view }: CalendarTile) {
         // Add class to tiles in month view only
         if (view === 'month') {
             // Check if a date React-Calendar wants to check is on the list of dates to add class to
@@ -184,54 +190,26 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
     function outerSetDate(nextDate: Date) {
         innerSetDate(nextDate);
         thisComp.startDate = nextDate;
-        if (plugin.settings.onThisDaySyncSelectedDate) {
-            plugin.refreshViews(false, true, moment(nextDate));
-        }
+        plugin.setCalendarSelectedDate(nextDate);
     }
 
-    function tileContent({ date, view }: any) {
+    function tileContent({ date, view }: CalendarTile) {
         if (view === 'month') {
             let filteredDates: moment.Moment[] = [];
             if ((filteredDates = filledDates.filter(
                 dDate => isSameDay(moment(date), dDate)))
                 .length !== 0) {
-                let content: any = [];
-                let i = 0;
-                for (let date of filteredDates) {
-                    content[i] = {
-                        id: i,
-                        date: date
-                    }
-                    i++;
-                }
-
-                const Dots = () => content.map((innerContent: any) =>
-                    <span key={innerContent.id} className='calendar-dot'>
+                const dots = filteredDates.map((_, index) =>
+                    <span key={index} className='calendar-dot'>
                         •
                     </span>
                 );
 
 
-                /*
-                if (imgPath != '') {
-                    return (
-                        <div className='dot-container'>
-                            <Dots />
-                            <img src={imgPath} className='calendar-attachment' />
-                        </div>
-                    )
-                }
-                else
-                    return (
-                        <div className='dot-container'>
-                            <Dots />
-                        </div>
-                    ) */
-
                 return (
                     <>
                         <div className='dot-container'>
-                            <Dots />
+                            {dots}
                         </div>
                         <Image
                             filteredDates={filteredDates}
@@ -255,10 +233,10 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
         dDate => isSameDay(moment(selectedDate), dDate)))
         .length !== 0) {
 
-        const { folder, format }: any = getModifiedFolderAndFormat(plugin.settings);
+        const { folder, format } = getModifiedFolderAndFormat(plugin.settings);
 
         let i = 0;
-        let notesToShow: any = [];
+        const notesToShow: { note: TFile; id: number }[] = [];
         for (let date of filteredDates) {
             let note: TFile = getNoteByMoment(date, folder, format);
             notesToShow[i] = {
@@ -268,52 +246,14 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
             i++;
         }
 
-        showNotesNode = notesToShow.map((note: any) =>
-            <div key={note.name}>
+        showNotesNode = notesToShow.map(note =>
+            <div key={note.note.path + note.id}>
                 <NotePreview note={note.note} view={view} plugin={plugin} app={app} />
             </div>
         );
     }
     else {
         showNotesNode = <p>There are no notes on this day.</p>;
-    }
-
-    let pastYearsNode;
-    if (plugin.settings.calShowPastYears) {
-        const { folder, format }: any = getModifiedFolderAndFormat(plugin.settings);
-        const pastYearNotes = getNotesOnThisDayAcrossYears(dailyNotes, folder, format, moment(selectedDate));
-
-        if (pastYearNotes.length !== 0) {
-            pastYearNotes.sort((fileA, fileB) => {
-                const momentA = getMoment(fileA, folder, format);
-                const momentB = getMoment(fileB, folder, format);
-                return momentB.diff(momentA);
-            });
-
-            let groups: { year: number; notes: TFile[] }[] = [];
-            for (let note of pastYearNotes) {
-                const noteYear = getMoment(note, folder, format).year();
-                const lastGroup = groups[groups.length - 1];
-                if (lastGroup && lastGroup.year === noteYear) {
-                    lastGroup.notes.push(note);
-                } else {
-                    groups.push({ year: noteYear, notes: [note] });
-                }
-            }
-
-            pastYearsNode = groups.map((group) => (
-                <div key={group.year}>
-                    <h2>{group.year}</h2>
-                    {group.notes.map((note) => (
-                        <div key={note.name}>
-                            <NotePreview note={note} view={view} plugin={plugin} app={app} />
-                        </div>
-                    ))}
-                </div>
-            ));
-        } else {
-            pastYearsNode = <p>There are no notes from past years on this day.</p>;
-        }
     }
 
     function newDailyNote() {
@@ -347,7 +287,6 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
     }
 
     function formatMonthYear(locale: string | undefined, date: Date) {
-        const width = view.containerEl.getBoundingClientRect().width;
         switch (monthStep) {
             case 1:
                 return moment(date).format('MMMM YYYY');
@@ -461,9 +400,14 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
                 {showNotesNode}
             </div>
             {plugin.settings.calShowPastYears && (
-                <div className='note-preview-container cal-past-years-container'>
+                <div className='cal-past-years-container'>
                     <h1>Previous notes on this day</h1>
-                    {pastYearsNode}
+                    <OnThisDayNotes
+                        view={view}
+                        plugin={plugin}
+                        app={app}
+                        noteDateFormat={plugin.settings.calShowPreviousNoteDates ? plugin.settings.calPreviousNoteDateFormat : undefined}
+                    />
                 </div>
             )}
         </div>
@@ -521,7 +465,7 @@ const getResizedCalendarImage = (source: string): Promise<string> => {
                 Math.round(image.naturalHeight * scale)
             );
 
-            const canvas = document.createElement('canvas');
+            const canvas = createEl('canvas');
             canvas.width = width;
             canvas.height = height;
 
@@ -720,31 +664,38 @@ const Image = ({
 
         let cancelled = false;
 
-        const rotateImage = async () => {
+        const rotateImage = () => {
+            void rotateImageAsync().catch(error =>
+                printToConsole(logLevel.warn, `Could not rotate Calendar image: ${error}`, true));
+        };
+
+        const rotateImageAsync = async () => {
             if (rotationInProgressRef.current) {
                 return;
             }
 
             rotationInProgressRef.current = true;
 
-            const nextIndex =
-                (imageIndexRef.current + 1) %
-                imagePaths.length;
+            try {
+                const nextIndex =
+                    (imageIndexRef.current + 1) %
+                    imagePaths.length;
 
-            const resizedPath =
-                await getResizedCalendarImage(
-                    imagePaths[nextIndex]
-                );
+                const resizedPath =
+                    await getResizedCalendarImage(
+                        imagePaths[nextIndex]
+                    );
 
-            if (
-                !cancelled &&
-                imageElementRef.current
-            ) {
-                imageIndexRef.current = nextIndex;
-                imageElementRef.current.src = resizedPath;
+                if (
+                    !cancelled &&
+                    imageElementRef.current
+                ) {
+                    imageIndexRef.current = nextIndex;
+                    imageElementRef.current.src = resizedPath;
+                }
+            } finally {
+                rotationInProgressRef.current = false;
             }
-
-            rotationInProgressRef.current = false;
         };
 
         rotationTimer.addEventListener(

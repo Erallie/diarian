@@ -33,66 +33,66 @@ export class RatingView extends Modal {
         const rating = contentEl.createEl('p', { cls: 'rating' });
         rating.id = 'rating';
         // rating.setAttribute("draggable", "false")
-        const thisComp = this;
 
         let ratingStrokes: HTMLSpanElement[] = [];
         // const { filled, empty } = displayRating(this.defaultVal, this.maxValue, this.plugin.settings)
 
         const setDefaultStroke = (currentVal: number, element: HTMLElement) => {
             // If filled stroke
-            if (currentVal < thisComp.defaultVal)
-                displayRating(thisComp.plugin.settings, element, RatingStroke.filled, '')
-            // return displayRating(thisComp.plugin.settings).filled;
+            if (currentVal < this.defaultVal)
+                displayRating(this.plugin.settings, element, RatingStroke.filled, '')
+            // return displayRating(this.plugin.settings).filled;
             // If empty stroke
             else
-                displayRating(thisComp.plugin.settings, element, RatingStroke.empty, 'text-faint')
-            // return displayRating(thisComp.plugin.settings).empty;
+                displayRating(this.plugin.settings, element, RatingStroke.empty, 'text-faint')
+            // return displayRating(this.plugin.settings).empty;
         }
 
         /* const setDefaultClass = (currentVal: number) => {
             // If filled stroke
-            if (currentVal < thisComp.defaultVal)
+            if (currentVal < this.defaultVal)
                 return '';
             // If empty stroke
             else
                 return 'text-faint';
         } */
 
-        function strokeHover(i: number) {
-            for (let ii = 0; ii < thisComp.maxValue; ii++) {
+        const strokeHover = (i: number) => {
+            for (let ii = 0; ii < this.maxValue; ii++) {
                 if (ii <= i) {
                     /* ratingStrokes[ii].empty();
-                    ratingStrokes[ii].append(displayRating(thisComp.defaultVal, thisComp.maxValue, thisComp.plugin.settings).filled) */
-                    displayRating(thisComp.plugin.settings, ratingStrokes[ii], RatingStroke.filled, 'text-accent');
-                    /* ratingStrokes[ii].setText(displayRating(thisComp.plugin.settings).filled);
+                    ratingStrokes[ii].append(displayRating(this.defaultVal, this.maxValue, this.plugin.settings).filled) */
+                    displayRating(this.plugin.settings, ratingStrokes[ii], RatingStroke.filled, 'text-accent');
+                    /* ratingStrokes[ii].setText(displayRating(this.plugin.settings).filled);
                     ratingStrokes[ii].className = 'text-accent'; */
                 }
                 else {
                     /* ratingStrokes[ii].empty();
-                    ratingStrokes[ii].append(displayRating(thisComp.defaultVal, thisComp.maxValue, thisComp.plugin.settings).empty); */
-                    /* ratingStrokes[ii].setText(displayRating(thisComp.plugin.settings).empty);
+                    ratingStrokes[ii].append(displayRating(this.defaultVal, this.maxValue, this.plugin.settings).empty); */
+                    /* ratingStrokes[ii].setText(displayRating(this.plugin.settings).empty);
                     ratingStrokes[ii].className = 'text-faint'; */
-                    displayRating(thisComp.plugin.settings, ratingStrokes[ii], RatingStroke.empty, 'text-faint');
+                    displayRating(this.plugin.settings, ratingStrokes[ii], RatingStroke.empty, 'text-faint');
                 }
             }
         }
 
-        function endClick(i: number) {
-            let markdownView = thisComp.app.workspace.getActiveViewOfType(MarkdownView);
+        const endClick = (i: number) => {
+            let markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
             const file = markdownView?.file;
-            const { folder, format }: any = getModifiedFolderAndFormat(thisComp.plugin.settings);
+            const { folder, format } = getModifiedFolderAndFormat(this.plugin.settings);
             if (markdownView && file instanceof TFile && isDailyNote(file, folder, format)) {
-                thisComp.app.fileManager.processFrontMatter(file, (frontmatter) => {
-                    frontmatter[thisComp.plugin.settings.ratingProp] = `${i + 1}/${thisComp.maxValue}`;
-                });
-                thisComp.plugin.setStatBarText(thisComp.statBar, `${i + 1}/${thisComp.maxValue}`);
-                thisComp.close();
+                void this.app.fileManager.processFrontMatter(file, (frontmatter) => {
+                    frontmatter[this.plugin.settings.ratingProp] = `${i + 1}/${this.maxValue}`;
+                }).then(() => {
+                    this.plugin.setStatBarText(this.statBar, `${i + 1}/${this.maxValue}`);
+                    this.close();
+                }).catch(error => printToConsole(logLevel.error, `Could not save rating: ${error}`));
             }
         }
 
         let currentId: number | undefined;
 
-        function getCurrentEl(ev: TouchEvent, func: Function) {
+        const getCurrentEl = (ev: TouchEvent, func: (id: number) => void) => {
             // Get the current coordinates of the touch point
             const touchX = ev.touches[0].clientX;
             const touchY = ev.touches[0].clientY;
@@ -100,9 +100,9 @@ export class RatingView extends Modal {
             // Get the current element at the touch point
             const newTarget = document.elementFromPoint(touchX, touchY);
 
-            function resetID() {
+            const resetID = () => {
                 currentId = undefined;
-                for (let i = 0; i < thisComp.maxValue; i++) {
+                for (let i = 0; i < this.maxValue; i++) {
                     setDefaultStroke(i, ratingStrokes[i]);
                 }
             }
@@ -140,8 +140,8 @@ export class RatingView extends Modal {
             }
         }
 
-        for (let i = 0; i < thisComp.maxValue; i++) { // Create ratingStrokes
-            // ratingStrokes[i] = rating.createEl('span', { text: setDefaultStroke(i), cls: setDefaultClass(i) });
+        for (let i = 0; i < this.maxValue; i++) { // Create ratingStrokes
+            // ratingStrokes[i] = rating.createSpan({ text: setDefaultStroke(i), cls: setDefaultClass(i) });
             ratingStrokes[i] = rating.createSpan();
             ratingStrokes[i].setAttribute('draggable', 'false');
             setDefaultStroke(i, ratingStrokes[i]);
@@ -176,7 +176,7 @@ export class RatingView extends Modal {
         }
 
         rating.addEventListener('mouseleave', (ev) => {
-            for (let i = 0; i < thisComp.maxValue; i++) {
+            for (let i = 0; i < this.maxValue; i++) {
                 setDefaultStroke(i, ratingStrokes[i]);
             }
         })
@@ -186,28 +186,28 @@ export class RatingView extends Modal {
         const settings = contentEl.createDiv();
 
 
-        function toggleSettings() {
+        const toggleSettings = () => {
             // console.log('got here');
-            if (thisComp.settingsShown) {
+            if (this.settingsShown) {
                 new Setting(settings)
                     .setName('Maximum value')
                     .setDesc('The maximum value the rating can have.')
                     .addSlider((slider) =>
                         slider
                             .setLimits(1, 10, 1)
-                            .setValue(thisComp.maxValue)
-                            .setDynamicTooltip()
+                            .setValue(this.maxValue)
+
                             .onChange((value) => {
-                                thisComp.maxValue = value;
-                                thisComp.onClose();
-                                thisComp.onOpen();
+                                this.maxValue = value;
+                                this.onClose();
+                                this.onOpen();
                             }));
                 //#region hideText
                 const hideText = new DocumentFragment;
                 const icon = hideText.createSpan({ cls: 'rating-settings-svg' });
                 setIcon(icon, 'lucide-chevron-down');
 
-                hideText.createEl('span', { text: 'Hide settings' });
+                hideText.createSpan({ text: 'Hide settings' });
                 //#endregion
                 showSettingsEl.setText(hideText);
             }
@@ -218,7 +218,7 @@ export class RatingView extends Modal {
                 const icon = showText.createSpan({ cls: 'rating-settings-svg' });
                 setIcon(icon, 'lucide-chevron-right');
 
-                showText.createEl('span', { text: 'Show settings' });
+                showText.createSpan({ text: 'Show settings' });
                 //#endregion
                 showSettingsEl.setText(showText);
                 settings.empty();
@@ -229,7 +229,7 @@ export class RatingView extends Modal {
 
 
         showSettingsEl.onClickEvent((ev) => {
-            thisComp.settingsShown = !thisComp.settingsShown;
+            this.settingsShown = !this.settingsShown;
             // handleSettings();
 
             toggleSettings();
@@ -274,7 +274,7 @@ export function displayRating(settings: DiarianSettings, element: DocumentFragme
         }
 
         if (typeof newValue === 'number' && combinedFrag && type == RatingStroke.combined)
-            combinedFrag.createEl('span', { text: text.repeat(newValue), cls: className });
+            combinedFrag.createSpan({ text: text.repeat(newValue), cls: className });
     }
 
     function setImage(path: string, newValue?: number, combinedFrag?: DocumentFragment) {
@@ -333,22 +333,22 @@ export function displayRating(settings: DiarianSettings, element: DocumentFragme
     }
 
     /* function setText(value: number, text: string, className: string, combinedFrag?: DocumentFragment) {
-        filledCombined.createEl('span', { text: text.repeat(value), cls: className });
+        filledCombined.createSpan({ text: text.repeat(value), cls: className });
 
         const item = new DocumentFragment();
-        item.createEl('span', { text: text, cls: className });
+        item.createSpan({ text: text, cls: className });
         return item;
     } */
 
     if (type == RatingStroke.combined || type == RatingStroke.filled) {
-        const filledTypeMapped = ratingTypeMap[settings.filledType as RatingType];
+        const filledTypeMapped = ratingTypeMap[settings.filledType];
         switch (filledTypeMapped) {
             case RatingType.text:
                 setText(settings.filledText, ((type == RatingStroke.filled) ? className : 'text-accent'), value, filledCombined);
                 // filledItem = setText(value, settings.filledText, 'text-accent', filledCombined);
                 // filledItem = settings.filledText;
                 // if (value)
-                //     filledCombined.createEl('span', { text: (filledItem as string).repeat(value), cls: 'text-accent' });
+                //     filledCombined.createSpan({ text: (filledItem as string).repeat(value), cls: 'text-accent' });
                 break;
             case RatingType.image:
                 setImage(settings.filledImage, value, filledCombined);
@@ -363,14 +363,14 @@ export function displayRating(settings: DiarianSettings, element: DocumentFragme
 
 
     if (type == RatingStroke.combined || type == RatingStroke.empty) {
-        const emptyTypeMapped = ratingTypeMap[settings.emptyType as RatingType];
+        const emptyTypeMapped = ratingTypeMap[settings.emptyType];
         switch (emptyTypeMapped) {
             case RatingType.text:
                 setText(settings.emptyText, ((type == RatingStroke.empty) ? className : 'text-faint'), ((maxValue && typeof value == 'number') ? maxValue - value : undefined), emptyCombined);
                 // emptyItem = setText(maxValue - value, settings.emptyText, 'text-faint', emptyCombined);
                 /* emptyItem = settings.emptyText;
                 if (value && maxValue)
-                    emptyCombined.createEl('span', { text: (emptyItem as string).repeat(maxValue - value), cls: 'text-faint' }); */
+                    emptyCombined.createSpan({ text: (emptyItem as string).repeat(maxValue - value), cls: 'text-faint' }); */
                 break;
             case RatingType.image:
                 setImage(settings.emptyImage, ((maxValue && typeof value == 'number') ? maxValue - value : undefined), emptyCombined);

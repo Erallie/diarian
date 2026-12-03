@@ -32,8 +32,9 @@ export class SelectView extends Modal {
             .setIcon('lucide-calendar')
             .setButtonText('Open calendar')
             .onClick(() => {
-                this.plugin.openLeaf(ViewType.calendarView, this.plugin.settings.calLocation);
-                this.close();
+                void this.plugin.openLeaf(ViewType.calendarView, this.plugin.settings.calLocation)
+                    .then(() => this.close())
+                    .catch(error => printToConsole(logLevel.error, `Could not open Calendar: ${error}`));
             });
 
         new ButtonComponent(contentEl)
@@ -41,8 +42,9 @@ export class SelectView extends Modal {
             .setIcon('lucide-history')
             .setButtonText('Open on this day')
             .onClick(() => {
-                this.plugin.openLeaf(ViewType.onThisDayView, this.plugin.settings.onThisDayLoc);
-                this.close();
+                void this.plugin.openLeaf(ViewType.onThisDayView, this.plugin.settings.onThisDayLoc)
+                    .then(() => this.close())
+                    .catch(error => printToConsole(logLevel.error, `Could not open On this day: ${error}`));
             });
 
         new ButtonComponent(contentEl)

@@ -17,7 +17,6 @@ export class Notification extends Modal {
     onOpen() {
         this.root = createRoot(this.containerEl.children[1]);
         const plugin = this.plugin;
-        const thisComp = this;
 
         const ReminderChoices = () => {
             let options = [];
@@ -33,7 +32,7 @@ export class Notification extends Modal {
 
             return (
                 <>
-                    {options.map((option: any) =>
+                    {options.map((option) =>
                         <option key={option.id} value={option.key}>
                             {option.value}
                         </option>)}
@@ -41,21 +40,22 @@ export class Notification extends Modal {
             )
         }
 
-        function endReminder() {
+        const endReminder = () => {
             plugin.settings.notifInfo = {
                 lastNotified: moment(),
                 needToRemind: false
             }
-            void plugin.saveSettings();
-            thisComp.close();
+            void plugin.saveSettings().catch(error => printToConsole(logLevel.error, `Could not save reminder: ${error}`));
+            this.close();
         }
 
         function openOnThisDay() {
-            plugin.openLeaf(ViewType.onThisDayView, plugin.settings.onThisDayLoc);
-            endReminder();
+            void plugin.openLeaf(ViewType.onThisDayView, plugin.settings.onThisDayLoc)
+                .then(endReminder)
+                .catch(error => printToConsole(logLevel.error, `Could not open On this day: ${error}`));
         }
 
-        function remindLater(event: React.ChangeEvent<HTMLSelectElement>) {
+        const remindLater = (event: React.ChangeEvent<HTMLSelectElement>) => {
             let reminderTime: moment.Moment;
             const mappedReminderDelay = reminderDelayMap[event.target.value as ReminderDelay];
             switch (mappedReminderDelay) {
@@ -86,9 +86,9 @@ export class Notification extends Modal {
                 needToRemind: true,
                 reminderTime: reminderTime
             }
-            void plugin.saveSettings();
+            void plugin.saveSettings().catch(error => printToConsole(logLevel.error, `Could not save reminder: ${error}`));
             plugin.setReminder();
-            thisComp.close();
+            this.close();
         }
 
         this.root.render(

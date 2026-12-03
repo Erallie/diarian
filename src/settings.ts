@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, SettingDefinitionItem, moment } from 'obsidian';
 import type Diarian from 'src/main';
-import { Unit } from './constants';
+import { DEFAULT_REVIEW_DATE_FORMAT, Unit } from './constants';
 import { getDeclarativeSettings } from './settings-declarative';
 
 
@@ -58,19 +58,6 @@ export const leafTypeMap: { [key: string]: LeafType } = {
     left: LeafType.left
 };
 //#endregion
-
-const getMaxTimeSpan = (unit: Unit) => {
-    switch (unit) {
-        case Unit.day:
-            return 31;
-        case Unit.week:
-            return 52;
-        case Unit.month:
-            return 24;
-        case Unit.year:
-            return 100;
-    }
-};
 
 //#region Notifications
 
@@ -196,6 +183,8 @@ export interface DiarianSettings {
     calImageRotationInterval: number;
     calStartup: boolean;
     calShowPastYears: boolean;
+    calShowPreviousNoteDates: boolean;
+    calPreviousNoteDateFormat: string;
 
     previewLength: number;
     openInNewPane: boolean;
@@ -215,6 +204,8 @@ export interface DiarianSettings {
     onThisDayLoc: LeafType;
     onThisDayStartup: boolean;
     onThisDaySyncSelectedDate: boolean;
+    onThisDayShowNoteDates: boolean;
+    onThisDayNoteDateFormat: string;
 
     dateStampFormat: string;
     timeStampFormat: string;
@@ -248,6 +239,8 @@ export const DEFAULT_SETTINGS: DiarianSettings = {
     calLocation: 'tab' as LeafType.tab,
     calStartup: false,
     calShowPastYears: true,
+    calShowPreviousNoteDates: false,
+    calPreviousNoteDateFormat: DEFAULT_REVIEW_DATE_FORMAT,
 
     previewLength: 250,
     openInNewPane: false,
@@ -267,6 +260,8 @@ export const DEFAULT_SETTINGS: DiarianSettings = {
     onThisDayLoc: 'right' as LeafType,
     onThisDayStartup: false,
     onThisDaySyncSelectedDate: false,
+    onThisDayShowNoteDates: false,
+    onThisDayNoteDateFormat: DEFAULT_REVIEW_DATE_FORMAT,
 
     dateStampFormat: 'M/D/YYYY',
     timeStampFormat: 'h:mm A',
@@ -303,24 +298,22 @@ export class DiarianSettingTab extends PluginSettingTab {
         (this.plugin.settings as unknown as Record<string, unknown>)[key] = value;
         await this.plugin.saveSettings();
 
-        const refreshCalendar = ['calendarType', 'disableFuture', 'calRotateImages', 'calImageRotationInterval', 'calShowPastYears'];
-        const refreshBoth = ['calDisableBanners', 'showNoteTitle', 'previewLength', 'notePrevDisplay', 'prevDisableBanners'];
-        const refreshOnThisDay = ['reviewInterval', 'reviewIntervalUnit', 'reviewDelay', 'reviewDelayUnit'];
+        const refreshCalendar = ['calendarType', 'disableFuture', 'calRotateImages', 'calImageRotationInterval',
+            'calShowPastYears', 'calShowPreviousNoteDates', 'calPreviousNoteDateFormat'];
+        const refreshBoth = ['calDisableBanners', 'showNoteTitle', 'previewLength', 'notePrevDisplay', 'prevDisableBanners',
+            'reviewInterval', 'reviewIntervalUnit', 'reviewDelay', 'reviewDelayUnit', 'onThisDaySyncSelectedDate'];
         const updateDefinitions = ['calendarType', 'reviewInterval', 'reviewIntervalUnit', 'reviewDelay', 'reviewDelayUnit', 'filledType', 'emptyType', 'filledText', 'filledImage', 'filledIcon', 'emptyText', 'emptyImage', 'emptyIcon'];
 
         if (refreshCalendar.includes(key)) this.plugin.refreshViews(true, false);
         if (refreshBoth.includes(key)) this.plugin.refreshViews(true, true);
-        if (refreshOnThisDay.includes(key)) this.plugin.refreshViews(false, true);
-
-        if (key === 'onThisDaySyncSelectedDate' && value === false) {
-            this.plugin.refreshViews(false, true, moment());
-        }
+        if (key === 'onThisDayShowNoteDates' || key === 'onThisDayNoteDateFormat') this.plugin.refreshViews(false, true);
 
         if (['revNotifType', 'notificationTime'].includes(key)) {
             this.plugin.configureNotificationSchedule();
         }
 
-        if (['overrideFolder', 'overrideFormat', 'calRotateImages', 'notificationTime', 'filledType', 'emptyType'].includes(key)) {
+        if (['overrideFolder', 'overrideFormat', 'calRotateImages', 'calShowPastYears', 'calShowPreviousNoteDates',
+            'onThisDayShowNoteDates', 'notificationTime', 'filledType', 'emptyType'].includes(key)) {
             this.refreshDomState();
         }
 

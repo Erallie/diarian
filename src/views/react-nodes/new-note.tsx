@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode } from "react";
 import { Root, createRoot } from "react-dom/client";
 import { App, Modal, TFile, TFolder, normalizePath, moment } from "obsidian";
 import type Diarian from 'src/main';
@@ -8,11 +8,6 @@ import { printToConsole, logLevel } from "src/constants";
 
 const DATE_FORMAT = 'YYYY-MM-DD';
 const TIME_FORMAT = 'kk:mm:ss';
-
-/* interface TemplateChoicesProps {
-    templates: any;
-    app: App;
-} */
 
 export class NewDailyNote extends Modal {
     root: Root | null = null;
@@ -33,8 +28,6 @@ export class NewDailyNote extends Modal {
     onOpen() {
         this.root = createRoot(this.containerEl.children[1]);
 
-        const modal = this;
-
         let dateString = this.dateString;
         let timeString = this.timeString;
         const plugin = this.plugin;
@@ -50,7 +43,7 @@ export class NewDailyNote extends Modal {
             // printToConsole(logLevel.log, timeString);
         }
 
-        let templates: any = [];
+        const templates: { id: number; value: string; file: TFile }[] = [];
 
         const { defaultTemplate, templateFolder } = getDailyNoteSettings();
 
@@ -73,7 +66,7 @@ export class NewDailyNote extends Modal {
                 for (let file of folder.children) {
                     if (file instanceof TFolder)
                         getTemplates(file);
-                    else if (file instanceof TFile && !templates.find((data: any) => {
+                    else if (file instanceof TFile && !templates.find((data) => {
                         return file == data.file;
                     }))
                         setTemplate(file);
@@ -103,7 +96,7 @@ export class NewDailyNote extends Modal {
                     templateValue = "0";
                     return (
                         <>
-                            {templates.map((option: any) =>
+                            {templates.map((option) =>
                                 <option key={option.id} value={option.id}>
                                     {option.value}
                                 </option>)}
@@ -114,7 +107,7 @@ export class NewDailyNote extends Modal {
                 else return (
                     <>
                         <option value="none">None</option>
-                        {templates.map((option: any) =>
+                        {templates.map((option) =>
                             <option key={option.id} value={option.id}>
                                 {option.value}
                             </option>)}
@@ -134,7 +127,7 @@ export class NewDailyNote extends Modal {
         }
 
 
-        async function createNote() {
+        const createNote = async () => {
             // printToConsole(logLevel.log, dateString + timeString);
             const noteDate = moment(dateString + timeString, DATE_FORMAT + TIME_FORMAT);
 
@@ -167,18 +160,19 @@ export class NewDailyNote extends Modal {
                 case "0":
                     await addTemplate(0)
                     break;
-                default:
+                default: {
                     const index = Number.parseInt(templateValue);
                     if (!index) {
                         printToConsole(logLevel.error, 'Cannot create new note:\nThe templateIndex is not properly defined!')
                         return;
                     }
                     await addTemplate(index);
+                }
             }
 
-            writeNote(noteDate, { frontmatter: '', frontmatterObj: {}, body: content }, format, folder, 'firstEntry' as DupEntry, 'firstEntry' as DupProps, true, plugin);
-            modal.close();
-        }
+            await writeNote(noteDate, { frontmatter: '', frontmatterObj: {}, body: content }, format, folder, 'firstEntry' as DupEntry, 'firstEntry' as DupProps, true, plugin);
+            this.close();
+        };
 
 
         this.root.render(
@@ -198,7 +192,15 @@ export class NewDailyNote extends Modal {
                         <TemplateChoices />
                     </select>
                 </div>
-                <button onClick={createNote} >Create note</button>
+                <button onClick={event => {
+                    const button = event.currentTarget;
+                    button.disabled = true;
+                    void createNote().catch(error => {
+                        printToConsole(logLevel.error, `Could not create daily note: ${error}`);
+                    }).finally(() => {
+                        button.disabled = false;
+                    });
+                }} >Create note</button>
                 {/* </div> */}
 
             </StrictMode >
@@ -211,76 +213,3 @@ export class NewDailyNote extends Modal {
         this.root?.unmount();
     }
 }
-
-/* const TemplateChoices = ({ templates, app }: TemplateChoicesProps) => {
-    let { defaultTemplate, templateFolder } = getDailyNoteSettings();
-    // printToConsole(logLevel.log, defaultTemplate);
-    let i = 0;
-
-    function setTemplate(file: TFile) {
-        templates[i] = {
-            id: i,
-            value: file.basename
-        }
-        i++
-    }
-
-    function getTemplates(folder: TFolder) {
-        for (let file of folder.children) {
-            if (file instanceof TFolder)
-                getTemplates(file);
-            else if (file instanceof TFile)
-                setTemplate(file);
-        }
-    }
-
-    const [hasDefault, setHasDefault] = useState(false);
-
-    useEffect(() => {
-        const createOptions = async () => {
-            if (defaultTemplate) {
-                // printToConsole(logLevel.log, defaultTemplate);
-                const template = await app.vault.getAbstractFileByPath(normalizePath(defaultTemplate));
-                if (template instanceof TFile) {
-                    printToConsole(logLevel.log, template.name);
-                    setTemplate(template);
-                    setHasDefault(true);
-                }
-            }
-
-            if (templateFolder) {
-                const folder = app.vault.getFolderByPath(normalizePath(templateFolder));
-                if (folder instanceof TFolder)
-                    getTemplates(folder);
-            }
-        }
-        createOptions();
-    }, [hasDefault]);
-
-
-
-    if (templates) {
-        if (hasDefault)
-            return (
-                <>
-                    {templates.map((option: any) =>
-                        <option key={option.id} value={option.id}>
-                            {option.value}
-                        </option>)}
-                </>
-            )
-        else return (
-            <>
-                <option value="none">None</option>
-                {templates.map((option: any) =>
-                    <option key={option.id} value={option.id}>
-                        {option.value}
-                    </option>)}
-            </>
-        )
-    }
-    else return (<>
-        <option hidden={true} value="none">No templates found</option>
-    </>
-    )
-} */
