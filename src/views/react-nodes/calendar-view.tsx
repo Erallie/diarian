@@ -432,6 +432,7 @@ const CalendarContainer = ({ view, plugin, app, thisComp, monthStep }: Container
                         view={view}
                         plugin={plugin}
                         app={app}
+                        referenceDate={selectedDate}
                         noteDateFormat={plugin.settings.calShowPreviousNoteDates ? plugin.settings.calPreviousNoteDateFormat : undefined}
                     />
                 </div>

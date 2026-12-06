@@ -301,12 +301,14 @@ export class DiarianSettingTab extends PluginSettingTab {
         const refreshCalendar = ['calendarType', 'headingFormat', 'disableFuture', 'calRotateImages', 'calImageRotationInterval',
             'calShowPastYears', 'calShowPreviousNoteDates', 'calPreviousNoteDateFormat'];
         const refreshBoth = ['calDisableBanners', 'showNoteTitle', 'previewLength', 'notePrevDisplay', 'prevDisableBanners',
-            'reviewInterval', 'reviewIntervalUnit', 'reviewDelay', 'reviewDelayUnit', 'onThisDaySyncSelectedDate'];
+            'reviewInterval', 'reviewIntervalUnit', 'reviewDelay', 'reviewDelayUnit'];
         const updateDefinitions = ['calendarType', 'reviewInterval', 'reviewIntervalUnit', 'reviewDelay', 'reviewDelayUnit', 'filledType', 'emptyType', 'filledText', 'filledImage', 'filledIcon', 'emptyText', 'emptyImage', 'emptyIcon'];
 
         if (refreshCalendar.includes(key)) this.plugin.refreshViews(true, false);
         if (refreshBoth.includes(key)) this.plugin.refreshViews(true, true);
-        if (key === 'onThisDayShowNoteDates' || key === 'onThisDayNoteDateFormat') this.plugin.refreshViews(false, true);
+        if (['onThisDaySyncSelectedDate', 'onThisDayShowNoteDates', 'onThisDayNoteDateFormat'].includes(key)) {
+            this.plugin.refreshViews(false, true);
+        }
 
         if (['revNotifType', 'notificationTime'].includes(key)) {
             this.plugin.configureNotificationSchedule();

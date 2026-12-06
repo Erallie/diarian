@@ -163,7 +163,7 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                 },
                 {
                     name: 'Display past notes',
-                    desc: boldOnThisDay('Show previous notes beneath the Calendar using your ', ' settings.'),
+                    desc: boldOnThisDay('Show previous notes for the selected Calendar date using your ', ' review interval and delay.'),
                     control: { type: 'toggle', key: 'calShowPastYears', defaultValue: true }
                 },
                 {
@@ -259,9 +259,9 @@ export function getDeclarativeSettings(host: DeclarativeSettingsHost): SettingDe
                     desc: rich((fragment) => {
                         fragment.appendText('Use the ');
                         fragment.createEl('strong', { text: 'Calendar' });
-                        fragment.appendText(" view's selected date instead of today for both the ");
+                        fragment.appendText(" view's selected date instead of today in the ");
                         fragment.createEl('strong', { text: 'On this day' });
-                        fragment.appendText(' view and the previous notes beneath the Calendar.');
+                        fragment.appendText(' view.');
                     }),
                     control: { type: 'toggle', key: 'onThisDaySyncSelectedDate', defaultValue: false }
                 }

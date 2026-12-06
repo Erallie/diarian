@@ -11,6 +11,7 @@ interface ContainerProps {
     view: View;
     plugin: Diarian;
     app: App;
+    referenceDate?: Date;
     noteDateFormat?: string;
 }
 
@@ -47,6 +48,7 @@ export class OnThisDayView extends ItemView {
                         view={this}
                         plugin={this.plugin}
                         app={this.app}
+                        referenceDate={this.plugin.settings.onThisDaySyncSelectedDate ? this.plugin.calendarSelectedDate : undefined}
                         noteDateFormat={this.plugin.settings.onThisDayShowNoteDates ? this.plugin.settings.onThisDayNoteDateFormat : undefined}
                     />
                 </div>
@@ -68,8 +70,7 @@ export class OnThisDayView extends ItemView {
 }
 
 
-export const OnThisDayNotes = ({ view, plugin, app, noteDateFormat }: ContainerProps) => {
-    const referenceDate = plugin.settings.onThisDaySyncSelectedDate ? plugin.calendarSelectedDate : undefined;
+export const OnThisDayNotes = ({ view, plugin, app, referenceDate, noteDateFormat }: ContainerProps) => {
     const referenceMoment = moment(referenceDate);
     let filteredNotes = getPriorNotes(plugin.dailyNotes, plugin, referenceMoment);
     if (!filteredNotes || filteredNotes.length == 0) {
